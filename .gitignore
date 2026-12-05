@@ -1,0 +1,22 @@
+# Raw recordings and patient-level extraction outputs
+/data/
+/dataset_OSAS.pickle
+/apnea-ecg-1.0.0/
+/challenge-2018-1.0.0/
+/extracted_data/
+/respiratory and pulse oximetry waveforms from healthy adults during simulated apnoeaevents/
+/ucddb-1.0.0/
+/you-snooze-you-win-the-physionet-computing-in-cardiology-challenge-2018-1.0.0/
+
+# Only the reference tables used by the extraction scripts belong in Git.
+/little files/*
+!/little files/chatppg-leaderboard-snapshot.csv
+!/little files/chatppg-ppg-dataset-index.csv
+!/little files/mesa-data-dictionary-0.8.0-domains.csv
+!/little files/mesa-data-dictionary-0.8.0-forms.csv
+!/little files/mesa-data-dictionary-0.8.0-variables.csv
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
