@@ -1,0 +1,6 @@
+record,group,labeled,has_resp_spo2,fs_hz,n_minutes,n_apnea_min,n_normal_min,length_min,non_apnea_min,apnea_min,hours_with_apnea,AI,HI,AHI,age,sex,height_cm,weight_kg
+b01,borderline,True,True,100,486,19,467,488,469,19,2,0.12,0.12,0.24,44,F,170,63
+b02,borderline,True,False,100,528,93,424,518,425,93,5,14.0,5.0,19.0,53,M,176,85
+b03,borderline,True,False,100,440,73,367,442,369,73,4,22.0,2.0,24.0,53,M,176,85
+b04,borderline,True,False,100,428,10,418,430,420,10,1,0.7,0.0,0.7,42,M,180,64
+b05,borderline,True,False,100,432,57,375,434,377,57,3,2.0,3.0,5.0,52,M,180,135

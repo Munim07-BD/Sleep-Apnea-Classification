@@ -1,0 +1,11 @@
+record,group,labeled,has_resp_spo2,fs_hz,n_minutes,n_apnea_min,n_normal_min,length_min,non_apnea_min,apnea_min,hours_with_apnea,AI,HI,AHI,age,sex,height_cm,weight_kg
+c01,control,True,True,100,483,0,483,485,485,0,0,0.0,0.0,0.0,31,M,184,74
+c02,control,True,True,100,501,1,500,503,502,1,0,0.0,0.0,0.0,37,M,180,83
+c03,control,True,True,100,453,0,453,455,455,0,0,0.0,0.0,0.0,39,M,184,65
+c04,control,True,False,100,481,0,481,483,483,0,0,0.0,0.0,0.0,41,F,180,65
+c05,control,True,False,100,465,3,462,467,464,3,0,0.0,0.0,0.0,28,F,169,57
+c06,control,True,False,100,467,1,466,469,468,1,0,0.0,0.25,0.25,28,F,171,65
+c07,control,True,False,100,428,4,424,454,450,4,0,0.0,0.0,0.0,30,F,168,56
+c08,control,True,False,100,514,0,513,535,535,0,0,0.0,0.0,0.0,42,M,180,64
+c09,control,True,False,100,467,2,465,469,467,2,0,0.0,0.0,0.0,37,M,180,83
+c10,control,True,False,100,430,1,429,432,431,1,0,0.0,0.0,0.0,27,M,184,72
