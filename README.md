@@ -25,5 +25,6 @@ Run the relevant command from the repository root after downloading its inputs. 
 | Inputs | Command |
 | --- | --- |
 | OSASUD | `python scripts/osasud_extract.py` |
+| OSASUD, full Phase 1-2 pipeline (events, QC, PPG surrogates, folds, data audit) | `python osasud_pipeline/scripts/run_all.py` ([details](osasud_pipeline/README.md)) |
 | UCD and Apnea-ECG | `python scripts/categorize_and_extract.py` |
 | Simulated apnoea, 2018 challenge test recordings, and reference tables | `python scripts/extract_extra_datasets.py` |
