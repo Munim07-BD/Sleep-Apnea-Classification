@@ -1,0 +1,15 @@
+pickle_column,key,fs_hz,role
+signal_pleth,pleth,80,wearable: PPG waveform
+SpO2(%),spo2,1,wearable: oxygen saturation
+HR(bpm),hr,1,wearable: heart rate
+PI(%),pi,1,wearable: perfusion index
+PSG_Thorax,thorax,10,effort reference only (E4)
+PSG_Abdomen,abdomen,10,effort reference only (E4)
+PSG_Flow,flow,20,excluded from wearable model: nasal airflow
+PSG_Snore,snore,10,excluded from wearable model: snoring
+PSG_Position,position,10,excluded from wearable model: PSG body position
+RR(rpm),rr,1,excluded from wearable model: monitor resp. rate (thoracic impedance)
+PVCs(/min),pvcs,1,excluded from wearable model: ECG-derived
+signal_ecg_i,ecg_i,80,excluded from wearable model: ECG
+signal_ecg_ii,ecg_ii,80,excluded from wearable model: ECG
+signal_ecg_iii,ecg_iii,80,excluded from wearable model: ECG

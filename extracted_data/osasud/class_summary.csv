@@ -1,0 +1,5 @@
+label,events,patients,duration_median_s,duration_max_s,spo2_drop_median,qc_ok_events,long_gt120s,share_from_top2_patients
+OA,2033,27,20.0,88,3.0,1823,0,0.316
+CA,588,24,16.0,46,2.5,556,0,0.509
+MA,426,15,28.0,90,4.0,406,0,0.538
+H,3561,30,20.0,139,2.0,3190,2,0.215
