@@ -1,0 +1,10 @@
+channel,role
+SpO2,wearable
+Pulse,"wearable (pulse rate from oximeter, not a PPG waveform)"
+ECG,cardiac reference (not wearable)
+Flow,airflow (excluded from wearable model)
+ribcage,thoracic effort (reference model only)
+abdo,abdominal effort (reference model only)
+Sum,effort sum (reference model only)
+Sound,snoring (excluded)
+BodyPos,body position (excluded)

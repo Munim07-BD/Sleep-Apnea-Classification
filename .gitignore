@@ -3,7 +3,8 @@
 /dataset_OSAS.pickle
 /apnea-ecg-1.0.0/
 /challenge-2018-1.0.0/
-/extracted_data/
+/extracted_data/osasud.zip
+/extracted_data/challenge2018/
 /osasud_pipeline/data/
 /osasud_pipeline/reports/event_plots/
 /osasud_pipeline/reports/resp_surrogate_check.csv
