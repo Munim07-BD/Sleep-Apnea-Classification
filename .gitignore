@@ -25,3 +25,6 @@
 __pycache__/
 *.py[cod]
 /outputs/
+
+# Office temporary lock files
+~$*
