@@ -174,7 +174,29 @@ Differences (mean [95% CI], 1,000 patient resamples):
   M6 - M5: recall MA -0.113 [-0.193, -0.019], false MA -159 [-295, -41], macro-F1 -0.008 [-0.068, +0.049]
   M6 - M5 + event mask: recall MA +0.039 [-0.005, +0.066], false MA -6 [-132, +142], macro-F1 -0.010 [-0.042, +0.039]
 
-12. KEY FINDINGS
+12. M7: GRADIENT BOOSTING + PHASE-AWARE DEEP MODEL (OSASUD Classification Plan, sections 6 and 7)
+--------------------------------------------------------------------------------------------
+M2 and M6 probabilities averaged with equal weights, on the same 2,772 apneas and folds. Calibration
+fitted on validation patients, checked on test patients (class-balanced log loss; uniform guess 1.099):
+Model                                    uncalibrated  temperature   Platt
+M2 gradient boosting (features)                 2.868        1.109   1.519
+M5 CNN-BiLSTM + attention                       1.262        1.099   1.861
+M6 phase-aware CNN-BiLSTM + attention           1.727        1.100   2.218
+
+Model                                      Acc  BalAcc     F1   R OA   R CA   R MA   P MA FalseMA  Cover   LogL
+M2 gradient boosting (features)          0.670   0.498  0.514  0.852  0.338  0.304  0.457     146  0.783  2.868
+M6 phase-aware CNN-BiLSTM + attention    0.597   0.457  0.453  0.755  0.239  0.378  0.294     368  0.889  1.727
+M7 = M2 + M6 (equal weights)             0.685   0.506  0.524  0.879  0.320  0.319  0.442     163  0.935  1.866
+M2 + M6, weight chosen on validation     0.618   0.462  0.468  0.787  0.293  0.306  0.318     266  0.972  1.749
+M2 + M6, Platt-calibrated                0.523   0.471  0.446  0.575  0.456  0.383  0.228     524  0.744  1.477
+M2 + M5 (equal weights)                  0.681   0.508  0.526  0.866  0.338  0.321  0.474     144  0.912  1.506
+M2 weight chosen on validation patients, per fold: 0.0/0.0/0.0/0.6/0.2
+Differences (mean [95% CI], 1,000 patient resamples):
+  M7 - M2: balanced accuracy +0.007 [-0.009, +0.026], macro-F1 +0.008 [-0.013, +0.032], recall MA +0.011 [-0.037, +0.058], false MA +17 [-33, +84]
+  M7 - M6: balanced accuracy +0.050 [+0.004, +0.107], macro-F1 +0.067 [+0.009, +0.132], recall MA -0.054 [-0.153, +0.055], false MA -200 [-446, -37]
+  M2 + M5 - M2: balanced accuracy +0.009 [-0.005, +0.019], macro-F1 +0.010 [-0.005, +0.022], recall MA +0.016 [-0.015, +0.033], false MA -1 [-30, +25]
+
+13. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -200,5 +222,10 @@ Differences (mean [95% CI], 1,000 patient resamples):
   calls (368 vs 526, -159 [-295, -41]), a trade of recall for precision. The control that only knows
   the event boundaries makes the same trade and does not differ from M6, so the phase structure itself
   adds nothing measurable. Seed-to-seed spread is large (M5 mixed recall 0.33-0.57).
+- M7 (M2 + M6, probabilities averaged): macro-F1 0.524 vs 0.514 for M2 alone, difference +0.008
+  [-0.013, +0.032], so no proven gain; mixed recall stays about 0.3. Clearly better than M6 alone
+  (+0.067 [+0.009, +0.132]). Calibration failed: on new patients every model is so overconfident that
+  a uniform guess has a lower log loss; temperature scaling flattens to uniform, Platt scaling hurts the
+  deep models. A weight tuned on validation patients favours the deep model and types worse (0.468).
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
