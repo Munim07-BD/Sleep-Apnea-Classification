@@ -122,7 +122,7 @@ M2 gradient boosting  current features 0.670   0.498  0.514  0.852  0.338  0.304
 M2 gradient boosting  + phase thirds   0.673   0.502  0.518  0.853  0.360  0.294  0.465  0.813   0.538
 R = recall, P = precision, Cover = share given a subtype when indeterminate is allowed.
 
-9. SIGNAL BASELINES ON EXPERT-MARKED APNEAS (OSASUD Classification Plan: E1, E2 vs E3)
+9. SIGNAL BASELINES ON EXPERT-MARKED APNEAS (implementation plan.md: E1, E2 vs E3)
 --------------------------------------------------------------------------------------------
 Same apneas, folds and typing model (gradient boosting) as section 8; only the inputs change.
 E1 = SpO2 features only (10 + event duration), E2 = PPG features only (33 + duration), E3 = both (44).
@@ -136,7 +136,21 @@ Gain from using both signals (mean [95% CI], 1,000 bootstrap resamples of patien
   E3 - E1:  balanced accuracy +0.031 [-0.004, +0.069]   macro-F1 +0.046 [-0.001, +0.094]
   E3 - E2:  balanced accuracy +0.018 [-0.026, +0.066]   macro-F1 +0.020 [-0.027, +0.060]
 
-10. KEY FINDINGS
+10. E7: OBSTRUCTIVE VS CENTRAL ONLY, MIXED APNEAS LEFT OUT (implementation plan.md)
+--------------------------------------------------------------------------------------------
+The 2,367 obstructive and central apneas among the usable expert-marked apneas (1,814 OA, 553 CA), same
+folds, inputs and model settings. Always answering obstructive: accuracy 76.6%, balanced accuracy 0.500.
+
+How the OA and CA apneas are typed                   Acc  BalAcc   R OA   R CA   P CA  F1 CA    AUC
+3-class model, answering mixed counts as wrong     0.732   0.595  0.852  0.338  0.510  0.407  0.755
+3-class model, mixed option removed                0.777   0.640  0.898  0.382  0.533  0.445  0.755
+E7: 2-class model trained without mixed apneas     0.779   0.651  0.891  0.410  0.535  0.465  0.745
+E7 with indeterminate allowed: 89.8% typed, macro-F1 on typed 0.664.
+E7 minus the 3-class model with the mixed option removed (mean [95% CI], 1,000 patient resamples):
+  balanced accuracy: +0.013 [-0.008, +0.044]
+  recall CA: +0.033 [-0.007, +0.091]
+
+11. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -153,5 +167,8 @@ Gain from using both signals (mean [95% CI], 1,000 bootstrap resamples of patien
   value is not proven. PPG drives central-apnea recall (0.35 vs 0.29 SpO2 only); SpO2 alone finds the
   most mixed apneas (0.39 vs 0.30 with both). In the full pipeline the central apnea index tracks the
   expert with r = 0.70 using both signals, 0.54 PPG only and 0.43 SpO2 only (typing step only changed).
+- E7 (obstructive vs central only): training without mixed apneas barely helps (balanced accuracy
+  0.651 vs 0.640, interval includes zero; accuracy 77.9% vs 76.6% for always obstructive). Mixed apneas
+  are not the main problem: obstructive and central are hard to tell apart with these features.
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
