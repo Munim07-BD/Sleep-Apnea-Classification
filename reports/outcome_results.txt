@@ -27,89 +27,95 @@ Threshold per fold                   0.200, 0.200, 0.175, 0.200, 0.175
 
 3. STAGE 2 ALONE - TYPE EXPERT-MARKED APNEAS (OA / CA / MA / INDETERMINATE)
 --------------------------------------------------------------------------------------------
-Apneas given a type (not indeterminate)   86.4% of 2,772 usable apneas
-Macro-F1 on typed apneas                  0.469
+Apneas given a type (not indeterminate)   88.3% of 2,772 usable apneas
+Macro-F1 on typed apneas                  0.507
 
 4. FULL PIPELINE (STAGE 1 -> STAGE 2) - THREE VARIANTS
 --------------------------------------------------------------------------------------------
 A = samsung.pdf design: every Stage 1 detection is treated as a suspected apnea and typed OA/CA/MA.
-B = Stage 2 can also answer NOT_APNEA (4-class model trained on Stage 1 detections).
+B = Stage 2 can also answer NOT_APNEA (4-class model).
 C = not-an-apnea gate tuned to keep >= 90% of central apneas, then variant A typing.
+All Stage 2 models are trained on the training patients' own Stage 1 detections, with flatness,
+persistence and periodicity features for central apneas.
 
 Metric                                                        A            B            C
 -----------------------------------------------------------------------------------------
-Detected apneas given a type (of 1,780)                   89.0%        37.9%        81.0%
-Macro-F1 on typed apneas                                  0.379        0.399        0.372
-Apneas detected and correctly typed (of 3,047)            31.0%        11.9%        27.6%
-Hypopneas/false alarms kept out (of 4,835)                12.4%        83.2%        39.8%
-Apnea calls that are hypopneas/false alarms         4,237/5,822    810/1,485  2,909/4,351
-Central apneas correctly typed CA                            24           25           19
+Detected apneas given a type (of 1,780)                   90.3%        26.4%        79.3%
+Macro-F1 on typed apneas                                  0.520        0.495        0.526
+Accuracy on typed apneas                                  66.0%        61.9%        65.1%
+  (always answering obstructive)                          61.3%        56.6%        59.2%
+Balanced accuracy (chance 0.333)                          0.507        0.502        0.515
+Apneas detected and correctly typed (of 3,047)            34.8%         9.6%        30.2%
+Hypopneas/false alarms kept out (of 4,835)                 9.5%        92.2%        45.9%
+Apnea calls that are hypopneas/false alarms         4,375/5,982      379/849  2,614/4,026
+Central apneas correctly typed CA                           117           16          110
 
 Per-class results on typed, detected apneas (precision / recall / F1):
 Class                      Variant A                   Variant B                   Variant C
-OA                0.66 / 0.87 / 0.75          0.58 / 0.84 / 0.69          0.65 / 0.87 / 0.74
-CA                0.26 / 0.08 / 0.12          0.36 / 0.20 / 0.26          0.26 / 0.07 / 0.10
-MA                0.32 / 0.22 / 0.26          0.42 / 0.18 / 0.25          0.33 / 0.23 / 0.27
+OA                0.73 / 0.87 / 0.80          0.74 / 0.82 / 0.78          0.73 / 0.86 / 0.79
+CA                0.45 / 0.36 / 0.40          0.39 / 0.18 / 0.24          0.46 / 0.37 / 0.41
+MA                0.48 / 0.29 / 0.37          0.42 / 0.51 / 0.46          0.48 / 0.31 / 0.38
 
 5. VARIANT C - NOT-AN-APNEA GATE (held-out patients, usable detections)
 --------------------------------------------------------------------------------------------
-Gate threshold per fold: 0.16, 0.23, 0.16, 0.23, 0.17
+Gate threshold per fold: 0.19, 0.20, 0.15, 0.13, 0.25
 Detection is really     Detections    Passed   Share passed
-OA                           1,072       950          88.6%
-CA                             367       339          92.4%
-MA                             331       321          97.0%
-HYP                          1,979     1,599          80.8%
-NONE                         2,807     1,687          60.1%
+OA                           1,072       903          84.2%
+CA                             367       329          89.6%
+MA                             331       314          94.9%
+HYP                          1,979     1,502          75.9%
+NONE                         2,807     1,298          46.2%
 
 6. CONFUSION TABLES (rows = what the detection really is, columns = pipeline output)
 --------------------------------------------------------------------------------------------
 Variant A
                  OA         CA         MA  NOT_APNEA   IND qual    IND low
-OA              857         51         76          0          6         88
-CA              226         24         60          0          3         57
-MA              207         19         65          0          1         40
-HYP           1,602         80         83          0         12        214
-NONE          2,053        325         94          0         37        335
+OA              856         83         46          0          6         87
+CA              163        117         47          0          3         40
+MA              146         62         87          0          1         36
+HYP           1,717        106         26          0         12        130
+NONE          2,223        278         25          0         37        281
 
 Variant B
                  OA         CA         MA  NOT_APNEA   IND qual    IND low
-OA              302         22         34        591          6        123
-CA               84         25         15        197          3         46
-MA              136         22         35        104          1         34
-HYP             409         33         34      1,366         12        137
-NONE            265         48         21      2,390         37         83
+OA              217         15         34        598          6        208
+CA               30         16         45        115          3        161
+MA               45         10         58         89          1        129
+HYP             262          7         11      1,241         12        458
+NONE             83          8          8      2,443         37        265
 
 Variant C
                  OA         CA         MA  NOT_APNEA   IND qual    IND low
-OA              756         38         75        122          6         81
-CA              210         19         59         28          3         51
-MA              203         17         65         10          1         36
-HYP           1,295         50         75        380         12        179
-NONE          1,277        139         73      1,120         37        198
+OA              722         68         46        169          6         67
+CA              138        110         47         38          3         34
+MA              134         60         87         17          1         33
+HYP           1,314         76         25        477         12         87
+NONE          1,064        112         23      1,509         37         99
 
 7. NIGHT-LEVEL INDICES vs EXPERT (30 patients, events per hour)
 --------------------------------------------------------------------------------------------
 Index                  Variant A r / MAE     Variant B r / MAE     Variant C r / MAE
 AHI (Stage 1)                0.84 / 10.3                     -                     -
 ODI3 (baseline)               0.85 / 9.3                     -                     -
-OAI                          0.61 / 14.8            0.42 / 6.2           0.62 / 10.4
-CAI                           0.39 / 2.4            0.47 / 1.9            0.51 / 2.0
-MAI                           0.82 / 1.3            0.81 / 1.3            0.83 / 1.3
+OAI                          0.60 / 15.4            0.63 / 5.9            0.60 / 9.3
+CAI                           0.64 / 2.2            0.33 / 2.0            0.69 / 1.8
+MAI                           0.76 / 1.1            0.74 / 1.0            0.76 / 1.1
 AHI and ODI3 do not depend on the variant (Stage 1 / oximetry only), so they have one value.
 AHI = apnea-hypopnea index, ODI3 = 3% oxygen desaturation index, OAI/CAI/MAI = obstructive/central/mixed
 apnea index; r = Pearson correlation, MAE = mean absolute error (events/h).
 
 Central apnea index >= 5/h (4 of 30 patients positive by expert):
-  Variant A: 1 of 4 positives found, 0 false positives
+  Variant A: 1 of 4 positives found, 2 false positives
   Variant B: 0 of 4 positives found, 0 false positives
-  Variant C: 1 of 4 positives found, 0 false positives
+  Variant C: 1 of 4 positives found, 1 false positives
 
 8. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
-- Mixed apnea index is estimated well in all variants (r ~= 0.82).
-- Variant C keeps 92% of central apneas and cuts apnea false calls from 4,237 (A) to 2,909, and gives
-  the best central apnea index (r = 0.51). Hypopneas still mostly pass the gate (81%).
-- The main remaining weakness is central-apnea typing: most detected central apneas are typed
-  obstructive, so only 1 of 4 patients with CAI >= 5/h is flagged.
+- Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
+  persistence and periodicity features: in variant C, 110 detected central apneas are typed central
+  (was 19), central F1 0.41 (was 0.10), central apnea index r = 0.69 (was 0.51).
+- Trade-offs: mixed apnea index r fell from 0.83 to 0.76, and one patient without central apnea
+  whose expert CAI is below 5/h is now flagged >= 5/h. Only 1 of the 4 patients with CAI >= 5/h is found.
+- Hypopneas remain hard to separate from apneas with PPG and SpO2 alone (76% pass the gate).
 ============================================================================================
