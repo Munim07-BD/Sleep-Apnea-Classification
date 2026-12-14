@@ -109,13 +109,30 @@ Central apnea index >= 5/h (4 of 30 patients positive by expert):
   Variant B: 0 of 4 positives found, 0 false positives
   Variant C: 1 of 4 positives found, 1 false positives
 
-8. KEY FINDINGS
+8. MODEL COMPARISON ON EXPERT-MARKED APNEAS (OSASUD Classification Plan: M1 vs M2, phase thirds)
+--------------------------------------------------------------------------------------------
+Train and test on the 2,772 usable expert-marked apneas, same 5 patient folds. Every apnea gets a subtype;
+coverage and the last column are for the run that may answer indeterminate. Always answering obstructive:
+accuracy 65.4%, balanced accuracy 0.333. Plan target: >= 80% on every metric, coverage >= 70%.
+
+Model                 Features           Acc  BalAcc     F1   R OA   R CA   R MA   P MA  Cover  F1 typ
+M1 Random Forest      current features 0.704   0.507  0.532  0.915  0.324  0.281  0.579  0.966   0.534
+M1 Random Forest      + phase thirds   0.705   0.509  0.532  0.907  0.385  0.235  0.572  0.969   0.537
+M2 gradient boosting  current features 0.670   0.498  0.514  0.852  0.338  0.304  0.457  0.783   0.544
+M2 gradient boosting  + phase thirds   0.673   0.502  0.518  0.853  0.360  0.294  0.465  0.813   0.538
+R = recall, P = precision, Cover = share given a subtype when indeterminate is allowed.
+
+9. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
   persistence and periodicity features: in variant C, 110 detected central apneas are typed central
   (was 19), central F1 0.41 (was 0.10), central apnea index r = 0.69 (was 0.51).
-- Trade-offs: mixed apnea index r fell from 0.83 to 0.76, and one patient without central apnea
+- Trade-offs: mixed apnea index r fell from 0.83 to 0.76, and one patient
   whose expert CAI is below 5/h is now flagged >= 5/h. Only 1 of the 4 patients with CAI >= 5/h is found.
 - Hypopneas remain hard to separate from apneas with PPG and SpO2 alone (76% pass the gate).
+- Plan M1 vs M2: Random Forest has higher plain accuracy (70.4% vs 67.0%) by answering obstructive
+  more often; balanced accuracy is about the same (0.51 vs 0.50). Phase thirds show the expected
+  pattern on average but do not raise mixed-apnea recall (RF 0.28 -> 0.24, GB 0.30 -> 0.29).
+- No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
