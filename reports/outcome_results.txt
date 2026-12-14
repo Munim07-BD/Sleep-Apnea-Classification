@@ -122,7 +122,21 @@ M2 gradient boosting  current features 0.670   0.498  0.514  0.852  0.338  0.304
 M2 gradient boosting  + phase thirds   0.673   0.502  0.518  0.853  0.360  0.294  0.465  0.813   0.538
 R = recall, P = precision, Cover = share given a subtype when indeterminate is allowed.
 
-9. KEY FINDINGS
+9. SIGNAL BASELINES ON EXPERT-MARKED APNEAS (OSASUD Classification Plan: E1, E2 vs E3)
+--------------------------------------------------------------------------------------------
+Same apneas, folds and typing model (gradient boosting) as section 8; only the inputs change.
+E1 = SpO2 features only (10 + event duration), E2 = PPG features only (33 + duration), E3 = both (44).
+
+Experiment             Acc  BalAcc     F1   R OA   R CA   R MA   P MA  Cover  F1 typ
+E1 SpO2 only         0.584   0.464  0.462  0.719  0.288  0.385  0.345  0.713   0.490
+E2 PPG only          0.659   0.479  0.492  0.847  0.353  0.237  0.374  0.792   0.512
+E3 PPG + SpO2        0.670   0.498  0.514  0.852  0.338  0.304  0.457  0.783   0.544
+
+Gain from using both signals (mean [95% CI], 1,000 bootstrap resamples of patients):
+  E3 - E1:  balanced accuracy +0.031 [-0.004, +0.069]   macro-F1 +0.046 [-0.001, +0.094]
+  E3 - E2:  balanced accuracy +0.018 [-0.026, +0.066]   macro-F1 +0.020 [-0.027, +0.060]
+
+10. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -134,5 +148,10 @@ R = recall, P = precision, Cover = share given a subtype when indeterminate is a
 - Plan M1 vs M2: Random Forest has higher plain accuracy (70.4% vs 67.0%) by answering obstructive
   more often; balanced accuracy is about the same (0.51 vs 0.50). Phase thirds show the expected
   pattern on average but do not raise mixed-apnea recall (RF 0.28 -> 0.24, GB 0.30 -> 0.29).
+- Signal baselines E1/E2: both signals together type best (macro-F1 0.514 vs 0.462 SpO2 only and
+  0.492 PPG only), but the patient-bootstrap intervals include zero, so with 30 patients PPG's added
+  value is not proven. PPG drives central-apnea recall (0.35 vs 0.29 SpO2 only); SpO2 alone finds the
+  most mixed apneas (0.39 vs 0.30 with both). In the full pipeline the central apnea index tracks the
+  expert with r = 0.70 using both signals, 0.54 PPG only and 0.43 SpO2 only (typing step only changed).
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
