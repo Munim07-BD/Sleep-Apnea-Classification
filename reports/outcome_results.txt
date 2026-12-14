@@ -150,7 +150,31 @@ E7 minus the 3-class model with the mixed option removed (mean [95% CI], 1,000 p
   balanced accuracy: +0.013 [-0.008, +0.044]
   recall CA: +0.033 [-0.007, +0.091]
 
-11. KEY FINDINGS
+11. DEEP MODELS M3-M6 (OSASUD Classification Plan, section 6; main comparison M5 vs M6)
+--------------------------------------------------------------------------------------------
+Same 2,772 apneas and folds. Input for every model: a fixed 165 s window (30 s before onset to 135 s after),
+PPG at 25 Hz + SpO2 + PPG-valid mask. Only M6 gets the phase of every second (baseline, event thirds,
+recovery). Control: M5 + a single 'inside the event' channel. Same training budget for all; settings,
+epochs and indeterminate threshold chosen on validation patients; 5 seeds averaged.
+
+Model                                      Acc  BalAcc     F1   R OA   R CA   R MA   P MA FalseMA  Cover
+M2 gradient boosting (features)          0.670   0.498  0.514  0.852  0.338  0.304  0.457     146  0.783
+M3 1D CNN                                0.564   0.431  0.427  0.709  0.271  0.314  0.232     421  0.787
+M4 CNN-BiLSTM                            0.554   0.448  0.432  0.680  0.230  0.435  0.275     464  0.972
+M5 CNN-BiLSTM + attention                0.562   0.491  0.466  0.648  0.331  0.494  0.275     526  0.913
+M6 phase-aware CNN-BiLSTM + attention    0.597   0.457  0.453  0.755  0.239  0.378  0.294     368  0.889
+M5 + event mask (control)                0.597   0.467  0.467  0.739  0.325  0.336  0.265     377  0.856
+Spread over the 5 seeds (recall MA / false MA predictions):
+  M3 1D CNN                                  0.29-0.40 / 343-593
+  M4 CNN-BiLSTM                              0.33-0.58 / 336-675
+  M5 CNN-BiLSTM + attention                  0.33-0.57 / 506-604
+  M6 phase-aware CNN-BiLSTM + attention      0.25-0.54 / 249-533
+  M5 + event mask (control)                  0.11-0.51 / 208-560
+Differences (mean [95% CI], 1,000 patient resamples):
+  M6 - M5: recall MA -0.113 [-0.193, -0.019], false MA -159 [-295, -41], macro-F1 -0.008 [-0.068, +0.049]
+  M6 - M5 + event mask: recall MA +0.039 [-0.005, +0.066], false MA -6 [-132, +142], macro-F1 -0.010 [-0.042, +0.039]
+
+12. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -170,5 +194,11 @@ E7 minus the 3-class model with the mixed option removed (mean [95% CI], 1,000 p
 - E7 (obstructive vs central only): training without mixed apneas barely helps (balanced accuracy
   0.651 vs 0.640, interval includes zero; accuracy 77.9% vs 76.6% for always obstructive). Mixed apneas
   are not the main problem: obstructive and central are hard to tell apart with these features.
+- Deep models M3-M6: all type worse than the feature model M2 (macro-F1 0.43-0.47 vs 0.514) and make
+  many more false mixed calls (368-526 vs 146). Main comparison: the phase-aware M6 does NOT improve
+  mixed recall over M5 (0.378 vs 0.494, difference -0.113 [-0.193, -0.019]); it makes fewer false mixed
+  calls (368 vs 526, -159 [-295, -41]), a trade of recall for precision. The control that only knows
+  the event boundaries makes the same trade and does not differ from M6, so the phase structure itself
+  adds nothing measurable. Seed-to-seed spread is large (M5 mixed recall 0.33-0.57).
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
