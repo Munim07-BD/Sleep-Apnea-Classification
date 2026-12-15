@@ -59,11 +59,14 @@ const t1 = table(["Samsung asks for", "In OSASUD?", "Detail", "What we did"], [
   ["Desaturation depth and duration", "Yes", "From SpO₂", "Used"],
   ["Oxygen desaturation index", "Yes", "From SpO₂", "Used: ≥3% dips around each event. Whole-night ODI3 tracks the expert AHI (r = 0.85, section 9); as a typing input it slightly hurts (section 13)"],
   "From the IMU (accelerometer)",
-  ["Body position", "Partly", "A lab body-position channel exists; no wrist or ring IMU", "Not used: the project goal excludes position as an input"],
+  ["Body position", "Partly", "A lab body-position channel exists; no wrist or ring IMU", "Not a wearable input (project goal); used only in the section 14 lab-channel upper bound"],
   ["Movement / arousals", "No", "No accelerometer and no EEG", "Not possible"],
   ["Breathing motion from the IMU", "No", "No accelerometer", "Not possible"],
   "Extra respiratory-effort sensor",
-  ["Chest and abdomen effort belts", "Yes", "Thorax and abdomen belts, 10 Hz", "E4, as an upper bound only (never a wearable input)"],
+  ["Chest and abdomen effort belts", "Yes", "Thorax and abdomen belts, 10 Hz", "Upper bounds only, never a wearable input: E4 (belts added to PPG + SpO₂, 78.0%) and section 14 (lab channels, 87.7%)"],
+  "Other lab channels (not on Samsung's wearable list)",
+  ["Nasal airflow", "Yes", "PSG nasal flow, 20 Hz", "Section 14 upper bound only"],
+  ["Snoring", "Yes", "PSG snore channel, 10 Hz", "Section 14 upper bound only"],
 ], W1, [1]);
 
 const W2 = [4600, 1100, 3326];
@@ -82,6 +85,18 @@ const t3 = table(["Dataset", "Status", "Reason"], [
   ["Simulated apnoea PPG (PhysioNet)", "Limited use", "For algorithm development, not validation (samsung.pdf). Section 13: PPG breathing rate within 0.23 breaths/min; breath holds detected only weakly (AUROC 0.71)"],
 ], W3, [1]);
 
+const W4 = [3100, 1200, 1300, 1150, 2275];
+const t4 = table(["Model and inputs", "Accuracy", "95% CI", "Balanced acc.", "Recall OA / CA / MA"], [
+  "Wearable signals (Samsung's design)",
+  ["E3: PPG + SpO₂, gradient boosting", "67.0%", "57.3–76.7%", "0.498", "0.85 / 0.34 / 0.30"],
+  "Upper bounds with lab channels (not wearable)",
+  ["E4: PPG + SpO₂ + effort belts, gradient boosting", "78.0%", "71.6–85.6%", "0.662", "0.89 / 0.73 / 0.37"],
+  ["Lab channels, gradient boosting (105 features)", "83.4%", "78.7–88.8%", "0.749", "0.92 / 0.72 / 0.60"],
+  ["Belts only, gradient boosting (new features)", "83.2%", "77.9–89.2%", "0.738", "0.92 / 0.73 / 0.56"],
+  ["Lab channels, 1-D CNN on the raw signals", "87.7%", "84.8–91.5%", "0.829", "0.92 / 0.84 / 0.72"],
+  ["Lab channels, gradient boosting + CNN", "85.7%", "82.1–90.4%", "0.782", "0.93 / 0.78 / 0.64"],
+], W4, []);
+
 const doc = new Document({
   styles: {
     default: { document: { run: { font: FONT, size: 21 } } },
@@ -96,8 +111,9 @@ const doc = new Document({
     children: [
       new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Samsung recommendations vs. the OSASUD dataset")] }),
       p([new TextRun({ text: "Status as of 16 December 2026", color: "444444", size: 20 })], { spacing: { after: 200 } }),
-      p(["The three tables compare what samsung.pdf recommends with what the OSASUD dataset contains and what the project has done. ",
-         "OSASUD has 30 stroke-unit patients with expert-labelled obstructive, central and mixed apneas. The model inputs are the PPG waveform and SpO₂ only."]),
+      p(["The four tables compare what samsung.pdf recommends with what the OSASUD dataset contains and what the project has done. ",
+         "OSASUD has 30 stroke-unit patients with expert-labelled obstructive, central and mixed apneas. The model inputs are the PPG waveform and SpO₂ only; ",
+         "two upper-bound checks also use lab channels (Table 4)."]),
       h1("1. Signals Samsung lists for a wearable model"),
       caption("Table 1. Samsung's suggested inputs and their availability in OSASUD"),
       t1,
@@ -109,9 +125,18 @@ const doc = new Document({
       caption("Table 3. Recommended datasets (none of them is OSASUD)"),
       t3,
       note("Yellow: used in part (section 13). Red: no data access."),
+      h1("4. Why Samsung's caution about breathing effort matters"),
+      caption("Table 4. Typing accuracy on the same 2,772 expert-marked apneas: wearable signals vs lab channels"),
+      t4,
+      note("Same 5 patient-wise folds for every row; always answering obstructive gives 65.4%. Intervals: 1,000 patient resamples. Lab channels: nasal airflow, thorax and abdomen belts, snoring, body position and SpO₂ (no PPG). The scorers labelled the events from these channels, so these rows are upper bounds for OSASUD, not wearable results (notebook sections 11 and 14)."),
+      p(["samsung.pdf warns that a wearable sees breathing effort only indirectly, which is why it treats PPG-derived respiration as a cue that ",
+         "\u201cisn't sufficiently reliable by itself\u201d. Table 4 shows the size of that gap: with PPG and SpO₂ the feature model types 67% of apneas correctly (no wearable model in the notebook passes 70.4%), ",
+         "while a 1-D CNN given the lab channels reaches 87.7%, with central recall 0.84 instead of 0.34 and mixed recall 0.72 instead of 0.30. ",
+         "The three types can be learned from 30 patients once airflow and effort are measured directly, so the wearable shortfall comes from the signals, not from the models."]),
       h1("Summary"),
       p(["Everything in samsung.pdf that OSASUD can support is done (heart-rate variability and pulse shape in section 12; whole-night ODI, the UCD database and the simulated apnoea dataset in section 13). ",
-         "The gaps are pulse arrival time (needs ECG), the IMU signals (OSASUD has no accelerometer, and body position is excluded as an input) and the large NSRR datasets (no access)."]),
+         "The gaps are pulse arrival time (needs ECG), the IMU signals (OSASUD has no accelerometer, and body position is excluded as an input) and the large NSRR datasets (no access). ",
+         "With PPG and SpO₂ typing stays at 67–70%; only the lab channels, which a watch or ring does not have, take it above 80% (87.7%, Table 4)."]),
     ],
   }],
 });
