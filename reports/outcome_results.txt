@@ -228,7 +228,49 @@ Differences (mean [95% CI], 1,000 patient resamples):
   M2 tuned - M2: balanced accuracy +0.014 [-0.026, +0.064], macro-F1 -0.004 [-0.052, +0.055], recall MA +0.084 [+0.010, +0.182], false MA +152 [+62, +269]
   M7 tuned - M2 tuned: balanced accuracy +0.005 [-0.045, +0.051], macro-F1 +0.021 [-0.032, +0.078], recall MA -0.040 [-0.129, +0.010], false MA -113 [-227, -20]
 
-14. KEY FINDINGS
+14. E5: THE WHOLE PIPELINE WITH PPG AT 25 Hz (implementation plan.md)
+--------------------------------------------------------------------------------------------
+Raw PPG resampled 80 -> 25 Hz with an anti-alias filter (resample_poly 5/16), then pulse detection, quality
+checks, Stage 1 and Stage 2 rerun. SpO2, labels, folds and model settings unchanged.
+
+Clean PPG seconds (median per night): 80 Hz 88.7%, 25 Hz 88.7%
+Beats found at 25 Hz / at 80 Hz (median per night): 1.000
+Pulse rate, 25 vs 80 Hz (median per night of the median absolute difference): 0.38 bpm
+Usable for typing (80 Hz -> 25 Hz): OA 1,814 -> 1,814, CA 553 -> 553, MA 405 -> 405, HYP 3,170 -> 3,170
+
+Same 2,772 expert-marked apneas and folds:
+Experiment                 Acc  BalAcc     F1   R OA   R CA   R MA   P MA  Cover  F1 typ
+E2 PPG only, 80 Hz       0.659   0.479  0.492  0.847  0.353  0.237  0.374  0.792   0.512
+E2 PPG only, 25 Hz       0.655   0.488  0.499  0.829  0.374  0.262  0.372  0.808   0.521
+E3 PPG + SpO2, 80 Hz     0.670   0.498  0.514  0.852  0.338  0.304  0.457  0.783   0.544
+E5 PPG + SpO2, 25 Hz     0.666   0.499  0.513  0.840  0.373  0.284  0.424  0.761   0.526
+Differences (mean [95% CI], 1,000 patient resamples):
+  E5 - E3 (PPG + SpO2, 25 - 80 Hz): balanced accuracy +0.001 [-0.013, +0.012], macro-F1 -0.001 [-0.017, +0.011], recall CA +0.034 [+0.000, +0.071], recall MA -0.022 [-0.055, +0.003]
+  E2 at 25 Hz - E2 at 80 Hz (PPG only): balanced accuracy +0.009 [-0.007, +0.018], macro-F1 +0.006 [-0.010, +0.017], recall CA +0.020 [-0.014, +0.051], recall MA +0.022 [-0.004, +0.039]
+
+Full pipeline (variant C for typing and indices):
+                                                 80 Hz     25 Hz
+per-second AUROC                                  0.81      0.81
+event sensitivity                                0.664     0.665
+event precision                                   0.57     0.572
+event F1                                         0.613     0.615
+Stage 2 alone: apneas given a type               0.883     0.773
+Stage 2 alone: macro-F1 on typed                 0.507     0.494
+C: detected apneas                              1780.0    1760.0
+C: detected apneas typed                         0.793     0.681
+C: macro-F1 on typed                             0.526      0.51
+C: accuracy on typed                             0.651     0.676
+C: balanced accuracy on typed                    0.515     0.496
+C: central apneas typed central                  110.0      77.0
+AHI r                                             0.84      0.85
+AHI mean abs. error                             10.343    10.267
+C: obstructive apnea index r                       0.6      0.57
+C: central apnea index r                          0.69      0.74
+C: mixed apnea index r                            0.76      0.78
+C: patients with CAI >= 5/h found                  1.0       1.0
+C: CAI >= 5/h false positives                      1.0       0.0
+
+15. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -266,5 +308,11 @@ Differences (mean [95% CI], 1,000 patient resamples):
   (-105 [-185, -37]), but against the event-mask control the trade is unchanged, so still no evidence
   that phase structure helps. Tuned M7 has the best macro-F1 so far (0.533; +0.021 [-0.032, +0.078]
   over tuned M2, not proven).
+- E5 (PPG at 25 Hz, a watch's rate): the signal hardly changes (same clean seconds and beats, pulse rate
+  0.4 bpm apart). Typing the same apneas is unchanged: balanced accuracy +0.001 [-0.013, +0.012], macro-F1
+  -0.001 [-0.017, +0.011]; central recall +0.034 [0.000, +0.071], mixed recall -0.022 [-0.055, +0.003].
+  Detection is unchanged. In the whole pipeline Stage 2 leaves more detections indeterminate (variant C
+  types 68% instead of 79%, macro-F1 on typed 0.510 vs 0.526), while the night indices hold (AHI r 0.85,
+  CAI r 0.74). 25 Hz looks sufficient; the indeterminate thresholds need checking on watch data.
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
