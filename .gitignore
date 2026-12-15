@@ -28,3 +28,6 @@ __pycache__/
 
 # Office temporary lock files
 ~$*
+
+# Node packages for the report scripts
+node_modules/
