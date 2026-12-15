@@ -196,7 +196,39 @@ Differences (mean [95% CI], 1,000 patient resamples):
   M7 - M6: balanced accuracy +0.050 [+0.004, +0.107], macro-F1 +0.067 [+0.009, +0.132], recall MA -0.054 [-0.153, +0.055], false MA -200 [-446, -37]
   M2 + M5 - M2: balanced accuracy +0.009 [-0.005, +0.019], macro-F1 +0.010 [-0.005, +0.022], recall MA +0.016 [-0.015, +0.033], false MA -1 [-30, +25]
 
-13. KEY FINDINGS
+13. OPTUNA TUNING (OSASUD Classification Plan, section 7)
+--------------------------------------------------------------------------------------------
+One Optuna study per outer fold on that fold's validation patients only. M2: 50 trials per fold;
+M5, M6 and the event-mask control: 20 trials per fold each (learning rate 1e-4-1e-3, dropout 0.2-0.5,
+batch 16/32/64, weighted cross-entropy or focal loss), then 5 seeds. First trial = previous settings.
+
+Model                                   Settings          Acc  BalAcc     F1   R CA   R MA   P MA FalseMA
+M2 gradient boosting (features)         before tuning   0.670   0.498  0.514  0.338  0.304  0.457     146
+M2 gradient boosting (features)         Optuna          0.620   0.509  0.506  0.401  0.385  0.344     298
+M5 CNN-BiLSTM + attention               before tuning   0.562   0.491  0.466  0.331  0.494  0.275     526
+M5 CNN-BiLSTM + attention               Optuna          0.584   0.488  0.475  0.467  0.319  0.241     406
+M6 phase-aware CNN-BiLSTM + attention   before tuning   0.597   0.457  0.453  0.239  0.378  0.294     368
+M6 phase-aware CNN-BiLSTM + attention   Optuna          0.617   0.487  0.489  0.354  0.351  0.321     300
+M5 + event mask (control)               before tuning   0.597   0.467  0.467  0.325  0.336  0.265     377
+M5 + event mask (control)               Optuna          0.591   0.520  0.499  0.432  0.459  0.298     438
+M7 = M2 + M6 (equal weights)            before tuning   0.685   0.506  0.524  0.320  0.319  0.442     163
+M7 = M2 + M6 (equal weights)            Optuna          0.676   0.519  0.533  0.363  0.348  0.433     185
+Validation macro-F1, previous settings -> best trial (mean over folds):
+  M2 gradient boosting (features)         0.414 -> 0.488
+  M5 CNN-BiLSTM + attention               0.423 -> 0.512
+  M6 phase-aware CNN-BiLSTM + attention   0.514 -> 0.559
+  M5 + event mask (control)               0.475 -> 0.526
+Deep settings chosen per fold (learning rate / dropout / batch / loss):
+  M5 CNN-BiLSTM + attention: 1e-04/0.42/32/focal; 9e-04/0.41/64/ce; 6e-04/0.40/16/ce; 6e-04/0.25/16/focal; 9e-04/0.39/64/ce
+  M6 phase-aware CNN-BiLSTM + attention: 6e-04/0.29/32/focal; 7e-04/0.37/16/ce; 4e-04/0.39/16/ce; 1e-04/0.38/16/ce; 9e-04/0.34/32/ce
+  M5 + event mask (control): 1e-04/0.45/32/ce; 4e-04/0.21/16/focal; 2e-04/0.49/32/focal; 9e-04/0.23/16/ce; 6e-04/0.39/16/focal
+Differences (mean [95% CI], 1,000 patient resamples):
+  M6 - M5 (both tuned): balanced accuracy -0.001 [-0.093, +0.066], macro-F1 +0.010 [-0.076, +0.067], recall MA +0.024 [-0.113, +0.115], false MA -105 [-185, -37]
+  M6 - M5 + event mask (both tuned): balanced accuracy -0.032 [-0.104, +0.017], macro-F1 -0.012 [-0.079, +0.037], recall MA -0.104 [-0.182, +0.000], false MA -143 [-262, -48]
+  M2 tuned - M2: balanced accuracy +0.014 [-0.026, +0.064], macro-F1 -0.004 [-0.052, +0.055], recall MA +0.084 [+0.010, +0.182], false MA +152 [+62, +269]
+  M7 tuned - M2 tuned: balanced accuracy +0.005 [-0.045, +0.051], macro-F1 +0.021 [-0.032, +0.078], recall MA -0.040 [-0.129, +0.010], false MA -113 [-227, -20]
+
+14. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -227,5 +259,12 @@ Differences (mean [95% CI], 1,000 patient resamples):
   (+0.067 [+0.009, +0.132]). Calibration failed: on new patients every model is so overconfident that
   a uniform guess has a lower log loss; temperature scaling flattens to uniform, Platt scaling hurts the
   deep models. A weight tuned on validation patients favours the deep model and types worse (0.468).
+- Optuna (each fold tuned on its own validation patients): validation F1 rose everywhere, test gains were
+  small. Tuned M2 types no better (0.506 vs 0.514); it finds more mixed apneas (0.385 vs 0.304) but makes
+  about twice as many false mixed calls (298 vs 146). Deep models gain 0.01-0.04 and stay below M2. After
+  tuning, M6 finds as many mixed apneas as M5 (+0.024 [-0.113, +0.115]) with fewer false mixed calls
+  (-105 [-185, -37]), but against the event-mask control the trade is unchanged, so still no evidence
+  that phase structure helps. Tuned M7 has the best macro-F1 so far (0.533; +0.021 [-0.032, +0.078]
+  over tuned M2, not proven).
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
