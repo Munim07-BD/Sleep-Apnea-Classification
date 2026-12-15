@@ -314,7 +314,41 @@ Mixed-apnea recall, M6 - M5 per patient (patients with >= 5 mixed apneas):
   section 8.7 settings: 9 patients, M6 better in 1, worse in 5, equal in 3, median -0.10 (range -0.24 to +0.02)
   Optuna settings: 9 patients, M6 better in 2, worse in 3, equal in 4, median +0.00 (range -0.24 to +0.16)
 
-17. KEY FINDINGS
+17. THREE FURTHER CHECKS SUGGESTED BY SAMSUNG.PDF
+--------------------------------------------------------------------------------------------
+(a) Whole-night ODI3 added to the E3 event features (M2, same 2,772 apneas and folds):
+Experiment                                     Acc  BalAcc     F1   R OA   R CA   R MA  Cover
+E3 (M2, as in section 8.5)                   0.670   0.498  0.514  0.852  0.338  0.304  0.783
+E3 + whole-night ODI3                        0.656   0.477  0.492  0.849  0.286  0.296  0.857
+  E3 + whole-night ODI3 - E3: balanced accuracy -0.021 [-0.049, +0.003], macro-F1 -0.025 [-0.064, -0.001], recall CA -0.050 [-0.117, +0.027], recall MA -0.010 [-0.062, +0.029]
+
+(b) UCD Sleep Apnea Database (25 PSGs, no PPG waveform), core SpO2 features only, M2:
+Setting                                              Events   Acc  BalAcc     F1   R OA   R CA   R MA  BalAcc 95% CI
+OSASUD, core SpO2 set (5 patient folds)                2772 0.502   0.397  0.391  0.618  0.255  0.319  0.361-0.436
+OSASUD, E1 SpO2 set of section 8.5 (5 patient folds)   2772 0.584   0.464  0.462  0.719  0.288  0.385  0.361-0.540
+UCD, core SpO2 set (5 subject folds)                    685 0.444   0.459  0.450  0.401  0.431  0.545  0.353-0.518
+Trained on OSASUD, tested on UCD (core SpO2 set)        685 0.364   0.366  0.283  0.863  0.167  0.068  0.345-0.397
+  Trained on OSASUD, tested on UCD (rows expert, columns predicted OA/CA/MA): OA 183/27/2; CA 274/57/10; MA 111/12/9
+
+(c) Simulated apnoea (20 healthy adults, neck PPG): PPG-derived respiration (PDR) checks
+  Breathing rate in normal-breathing trials against the circuit pressure:
+    section 3 settings (finger PPG)   amp    median error 4.31/min, within 2/min 35% (heart rate off by 12.6 bpm)
+    section 3 settings (finger PPG)   ibi    median error 3.43/min, within 2/min 42% (heart rate off by 12.6 bpm)
+    section 3 settings (finger PPG)   base   median error 0.23/min, within 2/min 67% (heart rate off by 12.6 bpm)
+    adapted to the neck PPG           amp    median error 3.31/min, within 2/min 38% (heart rate off by 1.7 bpm)
+    adapted to the neck PPG           ibi    median error 3.28/min, within 2/min 40% (heart rate off by 1.7 bpm)
+    adapted to the neck PPG           base   median error 0.38/min, within 2/min 63% (heart rate off by 1.7 bpm)
+  Modulation during the breath hold against the 20 s before (normal trials: same seconds):
+    section 3 settings (finger PPG)   amp                      drop in 65% of holds vs 52% of normal, AUROC 0.60 (0.51-0.70)
+    section 3 settings (finger PPG)   ibi                      drop in 67% of holds vs 56% of normal, AUROC 0.62 (0.49-0.74)
+    section 3 settings (finger PPG)   base                     drop in 73% of holds vs 49% of normal, AUROC 0.71 (0.62-0.80)
+    section 3 settings (finger PPG)   strongest of the three   drop in 46% of holds vs 25% of normal, AUROC 0.61 (0.50-0.71)
+    adapted to the neck PPG           amp                      drop in 67% of holds vs 56% of normal, AUROC 0.63 (0.54-0.73)
+    adapted to the neck PPG           ibi                      drop in 64% of holds vs 56% of normal, AUROC 0.55 (0.48-0.64)
+    adapted to the neck PPG           base                     drop in 68% of holds vs 51% of normal, AUROC 0.70 (0.60-0.80)
+    adapted to the neck PPG           strongest of the three   drop in 30% of holds vs 20% of normal, AUROC 0.56 (0.46-0.65)
+
+18. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -368,5 +402,11 @@ Mixed-apnea recall, M6 - M5 per patient (patients with >= 5 mixed apneas):
   so central and mixed events are withheld more often. Across patients, median recall is 0.88 obstructive,
   0.24 central and 0.13 mixed. M6 vs M5 on mixed recall per patient: better in 1-2 of 9 patients, worse in
   3-5, so the phase-aware model gives no consistent gain for mixed apneas.
+- Further samsung.pdf checks: whole-night ODI3 as an input slightly hurts (balanced accuracy -0.021
+  [-0.049, +0.003], macro-F1 -0.025 [-0.064, -0.001]). UCD (SpO2 only): trained and tested on UCD, balanced
+  accuracy 0.459 [0.353, 0.518], like OSASUD SpO2 only; trained on OSASUD and tested on UCD it does not transfer
+  (0.366 [0.345, 0.397]; 274 of 341 central apneas called obstructive). Simulated apnoea (neck PPG, healthy
+  adults): the PPG-baseline breathing signal gives the breathing rate well (median error 0.23/min) but detects
+  breath holds only weakly (AUROC 0.71 [0.62, 0.80]), as samsung.pdf warns.
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
