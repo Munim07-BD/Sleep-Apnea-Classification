@@ -270,7 +270,24 @@ C: mixed apnea index r                            0.76      0.78
 C: patients with CAI >= 5/h found                  1.0       1.0
 C: CAI >= 5/h false positives                      1.0       0.0
 
-15. KEY FINDINGS
+15. E4: THE EFFORT BELTS AS AN UPPER BOUND (implementation plan.md)
+--------------------------------------------------------------------------------------------
+Thoracic and abdominal belts (10 Hz) added to E3 on the same 2,772 apneas and folds. Not a wearable signal:
+this shows how much typing would gain from a direct measure of breathing effort.
+
+Experiment                 Acc  BalAcc     F1   R OA   R CA   R MA   P MA  Cover  F1 typ
+E3 PPG + SpO2            0.670   0.498  0.514  0.852  0.338  0.304  0.457  0.783   0.544
+E4 PPG + SpO2 + belts    0.780   0.662  0.663  0.887  0.731  0.368  0.530  0.770   0.716
+belts only               0.770   0.658  0.660  0.880  0.644  0.449  0.478  0.734   0.722
+Differences (mean [95% CI], 1,000 patient resamples):
+  E4 - E3 (belts added): balanced accuracy +0.166 [+0.082, +0.270], macro-F1 +0.156 [+0.069, +0.269], recall CA +0.390 [+0.197, +0.562], recall MA +0.071 [-0.048, +0.259]
+  belts only - E3: balanced accuracy +0.165 [+0.036, +0.324], macro-F1 +0.156 [+0.033, +0.314], recall CA +0.312 [+0.076, +0.549], recall MA +0.154 [-0.092, +0.434]
+Confusion matrices (rows expert, columns predicted OA/CA/MA):
+  E3 PPG + SpO2: OA 1546/180/88; CA 308/187/58; MA 232/50/123
+  E4 PPG + SpO2 + belts: OA 1609/130/75; CA 92/404/57; MA 146/110/149
+  belts only: OA 1597/117/100; CA 98/356/99; MA 140/83/182
+
+16. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -314,5 +331,9 @@ C: CAI >= 5/h false positives                      1.0       0.0
   Detection is unchanged. In the whole pipeline Stage 2 leaves more detections indeterminate (variant C
   types 68% instead of 79%, macro-F1 on typed 0.510 vs 0.526), while the night indices hold (AHI r 0.85,
   CAI r 0.74). 25 Hz looks sufficient; the indeterminate thresholds need checking on watch data.
+- E4 (effort belts added, an upper bound, not wearable): balanced accuracy 0.662 vs 0.498 (+0.166
+  [+0.082, +0.270]), accuracy 78.0% vs 67.0%. The gain is mostly central apneas (recall 0.73 vs 0.34;
+  +0.390 [+0.197, +0.562]); mixed recall barely moves (0.37 vs 0.30; +0.071 [-0.048, +0.259]). Most central
+  error comes from PPG/SpO2 seeing effort only indirectly; mixed apneas stay hard even with the belts.
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
