@@ -9,7 +9,7 @@ Run them from the repository root after the notebook has written its CSV files t
 | `make_docx.js` | `reports/Sleep_Apnea_Classification_Results.docx` (reads the JSON from the step above) | `node scripts/reports/make_docx.js results.json reports/Sleep_Apnea_Classification_Results.docx` |
 | `so_far.js` | `reports/So_Far_Work_Done.docx` (progress report; text is written in the script) | `node scripts/reports/so_far.js reports/So_Far_Work_Done.docx` |
 | `samsung_vs_osasud.js` | `Samsung vs OSASUD.docx` (what samsung.pdf asks for against what OSASUD has; text is written in the script) | `node scripts/reports/samsung_vs_osasud.js "reports/Samsung vs OSASUD.docx"` |
-| `to_ipynb.py` | A Jupyter notebook from a `# %%` script | `python scripts/reports/to_ipynb.py pipeline.py colab/osasud_two_stage_pipeline.ipynb` |
+| `to_ipynb.py` | `colab/osasud_two_stage_pipeline.ipynb` from its source `colab/osasud_two_stage_pipeline.py` (edit the `.py`, then rebuild the notebook) | `python scripts/reports/to_ipynb.py colab/osasud_two_stage_pipeline.py colab/osasud_two_stage_pipeline.ipynb` |
 
 The Node scripts need the `docx` package. Install it once with `npm install --prefix scripts/reports`.
 
