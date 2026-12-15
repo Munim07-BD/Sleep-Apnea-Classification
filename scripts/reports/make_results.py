@@ -55,7 +55,7 @@ w = L.append
 bar = "=" * 92
 w(bar); w("SLEEP APNEA EVENT CLASSIFICATION FROM WEARABLE SIGNALS (PPG + SpO2) - OUTCOME RESULTS"); w(bar)
 w("Dataset : OSASUD (30 patients, 961,357 seconds of overnight recording)")
-w("Signals : finger PPG (80 Hz) and SpO2 (1 Hz) only")
+w("Signals : finger PPG (80 Hz) and SpO2 (1 Hz) only (E4 and section 18: lab channels, as upper bounds)")
 w("Pipeline: colab/osasud_two_stage_pipeline.ipynb (two stages, as in samsung.pdf)")
 w("Validation: 5-fold patient-wise cross-validation (StratifiedGroupKFold, seed 42); every number")
 w("            below is on held-out patients. Thresholds were chosen on training patients only.")
@@ -379,7 +379,26 @@ for _, q in xsh.iterrows():
     w(f"    {q['settings']:<34}{q['PDR signal']:<24} drop in {q['share with a drop, hold']:.0%} of holds vs "
       f"{q['share with a drop, normal']:.0%} of normal, AUROC {q['AUROC (drop = breath hold)']:.2f} ({q['AUROC 95% CI']})")
 w("")
-w("18. KEY FINDINGS")
+lt = pd.read_csv(f"{O2}/lab_channels_expert_events.csv")
+ld = pd.read_csv(f"{O2}/lab_channels_bootstrap.csv", index_col=0)
+lc = pd.read_csv(f"{O2}/lab_channels_confusion.csv", index_col=[0, 1])
+w("18. LAB CHANNELS: TYPING ACCURACY ABOVE 80% (not a wearable model)")
+w("-" * 92)
+w("Airflow, both belts, snoring, position and SpO2 (no PPG), same 2,772 expert apneas and 5 patient folds.")
+w("These are the channels the scorers used, so this is an upper bound for OSASUD. Always obstructive: 65.4%.")
+w("")
+w(f"{'Model':<28}{'Acc':>7}{'Acc 95% CI':>14}{'BalAcc':>8}{'F1':>7}{'R OA':>7}{'R CA':>7}{'R MA':>7}{'Pat>=80%':>10}")
+for _, q in lt.iterrows():
+    w(f"{q['model']:<28}{q['accuracy']:>7.3f}{q['accuracy 95% CI']:>14}{q['balanced accuracy']:>8.3f}{q['macro-F1']:>7.3f}"
+      f"{q['recall OA']:>7.3f}{q['recall CA']:>7.3f}{q['recall MA']:>7.3f}{q['patients with accuracy >= 80%']:>10}")
+w("Differences (mean [95% CI], 1,000 patient resamples):")
+for k, q in ld.iterrows():
+    w(f"  {k}: accuracy {q['accuracy']}, balanced accuracy {q['balanced accuracy']}, macro-F1 {q['macro-F1']}, recall CA {q['recall CA']}, recall MA {q['recall MA']}")
+w("Confusion (rows expert OA/CA/MA, columns predicted OA/CA/MA):")
+for m in lt["model"]:
+    w(f"  {m}: " + "; ".join(f"{t} " + "/".join(str(int(v)) for v in lc.loc[(m, t), ['OA', 'CA', 'MA']]) for t in ['OA', 'CA', 'MA']))
+w("")
+w("19. KEY FINDINGS")
 w("-" * 92)
 for s in [
  "- Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).",
@@ -440,12 +459,17 @@ for s in [
  "  (0.366 [0.345, 0.397]; 274 of 341 central apneas called obstructive). Simulated apnoea (neck PPG, healthy",
  "  adults): the PPG-baseline breathing signal gives the breathing rate well (median error 0.23/min) but detects",
  "  breath holds only weakly (AUROC 0.71 [0.62, 0.80]), as samsung.pdf warns.",
- "- No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.",
+ "- Lab channels (airflow, belts, snoring, position, SpO2; not wearable): the 1-D CNN on the raw signals types",
+ "  87.7% of the apneas correctly [84.8%, 91.5%] (balanced accuracy 0.829, macro-F1 0.822; recall OA 0.92, CA 0.84,",
+ "  MA 0.72; 26 of 30 patients >= 80%). That is +0.209 [+0.138, +0.281] over E3 and +0.097 [+0.049, +0.141] over E4.",
+ "  Gradient boosting on 105 lab features: 83.4% (belts only 83.2%). The types are learnable once effort and",
+ "  airflow are measured directly; the wearable gap is a signal problem, not a model problem.",
+ "- No wearable model (PPG + SpO2) is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.",
 ]: w(s)
 w(bar)
 open(f"{root}/reports/outcome_results.txt", "w", encoding="utf-8").write("\n".join(L) + "\n")
 
-json.dump(dict(xo=xo.to_dict(orient='records'), xod=xod.reset_index().rename(columns={xod.index.name or 'index': 'pair'}).to_dict(orient='records'), xu=xu.to_dict(orient='records'), xuc=xuc.reset_index().rename(columns={xuc.index.name or 'index': 'expert'}).to_dict(orient='records'), xsr=xsr.to_dict(orient='records'), xsh=xsh.to_dict(orient='records'), pit=pit.to_dict(orient='records'), pic=pic.reset_index().rename(columns={pic.index.name or 'index': 'experiment'}).to_dict(orient='records'), pid=pid_.reset_index().rename(columns={pid_.index.name or 'index': 'pair'}).to_dict(orient='records'), pis=pis.reset_index().rename(columns={pis.index.name or 'index': 'type'}).to_dict(orient='records'), pim=(pim.to_dict(orient='records') if pim is not None else []), e4t=e4t.to_dict(orient='records'), e4d=e4d.reset_index().rename(columns={e4d.index.name or 'index': 'pair'}).to_dict(orient='records'), e5s=e5s.median().to_dict(), e5u=e5u.reset_index().rename(columns={e5u.index.name or 'index': 'type'}).to_dict(orient='records'), e5t=e5t.to_dict(orient='records'), e5d=e5d.reset_index().rename(columns={e5d.index.name or 'index': 'pair'}).to_dict(orient='records'), e5p=e5p.reset_index().rename(columns={e5p.index.name or 'index': 'measure'}).astype(str).to_dict(orient='records'), op=op.astype(object).where(op.notna(), None).to_dict(orient='records'), opp=opp.astype(object).where(opp.notna(), None).to_dict(orient='records'), opd=opd.reset_index().rename(columns={opd.index.name or 'index': 'pair'}).to_dict(orient='records'), m7=m7.astype(object).where(m7.notna(), None).to_dict(orient='records'), m7c=m7c.reset_index().rename(columns={m7c.index.name or 'index': 'model'}).to_dict(orient='records'), m7d=m7d.reset_index().rename(columns={m7d.index.name or 'index': 'pair'}).to_dict(orient='records'), dm=dm.astype(object).where(dm.notna(), None).to_dict(orient='records'), dmd=dmd.reset_index().rename(columns={dmd.index.name or 'index': 'pair'}).to_dict(orient='records'), mc=mc.to_dict(orient='records'), sb=sb.to_dict(orient='records'), e7=e7.astype(object).where(e7.notna(), None).to_dict(orient='records'), e7d=e7d.reset_index().to_dict(orient='records'), sbd=sbd.reset_index().rename(columns={'index': 'pair'}).to_dict(orient='records'), summ={v: {k: (float(x) if not isinstance(x, int) else x) for k, x in s.items()} for v, s in summ.items()},
+json.dump(dict(lt=lt.to_dict(orient='records'), ld=ld.reset_index().rename(columns={ld.index.name or 'index': 'pair'}).to_dict(orient='records'), xo=xo.to_dict(orient='records'), xod=xod.reset_index().rename(columns={xod.index.name or 'index': 'pair'}).to_dict(orient='records'), xu=xu.to_dict(orient='records'), xuc=xuc.reset_index().rename(columns={xuc.index.name or 'index': 'expert'}).to_dict(orient='records'), xsr=xsr.to_dict(orient='records'), xsh=xsh.to_dict(orient='records'), pit=pit.to_dict(orient='records'), pic=pic.reset_index().rename(columns={pic.index.name or 'index': 'experiment'}).to_dict(orient='records'), pid=pid_.reset_index().rename(columns={pid_.index.name or 'index': 'pair'}).to_dict(orient='records'), pis=pis.reset_index().rename(columns={pis.index.name or 'index': 'type'}).to_dict(orient='records'), pim=(pim.to_dict(orient='records') if pim is not None else []), e4t=e4t.to_dict(orient='records'), e4d=e4d.reset_index().rename(columns={e4d.index.name or 'index': 'pair'}).to_dict(orient='records'), e5s=e5s.median().to_dict(), e5u=e5u.reset_index().rename(columns={e5u.index.name or 'index': 'type'}).to_dict(orient='records'), e5t=e5t.to_dict(orient='records'), e5d=e5d.reset_index().rename(columns={e5d.index.name or 'index': 'pair'}).to_dict(orient='records'), e5p=e5p.reset_index().rename(columns={e5p.index.name or 'index': 'measure'}).astype(str).to_dict(orient='records'), op=op.astype(object).where(op.notna(), None).to_dict(orient='records'), opp=opp.astype(object).where(opp.notna(), None).to_dict(orient='records'), opd=opd.reset_index().rename(columns={opd.index.name or 'index': 'pair'}).to_dict(orient='records'), m7=m7.astype(object).where(m7.notna(), None).to_dict(orient='records'), m7c=m7c.reset_index().rename(columns={m7c.index.name or 'index': 'model'}).to_dict(orient='records'), m7d=m7d.reset_index().rename(columns={m7d.index.name or 'index': 'pair'}).to_dict(orient='records'), dm=dm.astype(object).where(dm.notna(), None).to_dict(orient='records'), dmd=dmd.reset_index().rename(columns={dmd.index.name or 'index': 'pair'}).to_dict(orient='records'), mc=mc.to_dict(orient='records'), sb=sb.to_dict(orient='records'), e7=e7.astype(object).where(e7.notna(), None).to_dict(orient='records'), e7d=e7d.reset_index().to_dict(orient='records'), sbd=sbd.reset_index().rename(columns={'index': 'pair'}).to_dict(orient='records'), summ={v: {k: (float(x) if not isinstance(x, int) else x) for k, x in s.items()} for v, s in summ.items()},
                perclass={v: {c: {k: float(x) for k, x in dd.items()} for c, dd in pc.items()} for v, pc in perclass.items()},
                gate={r_: [int(g['size']), int(g['sum']), float(g['mean'])] for r_, g in gate.iterrows()},
                night=[(nm, [[float(a), float(b)] for a, b in vals]) for nm, vals in night], cai=cai,

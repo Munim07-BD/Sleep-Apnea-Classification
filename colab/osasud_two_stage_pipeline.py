@@ -34,6 +34,7 @@
 # | 11 | E4: the effort belts added as an upper bound (not a wearable signal) |
 # | 12 | Remaining items of the OSASUD Classification Plan: pulse-rate variability and pulse shape, patient balancing, coverage per class, variation across patients |
 # | 13 | Three further samsung.pdf checks: whole-night ODI as an input, the UCD database (SpO2 only), PPG-derived respiration on simulated apnoea |
+# | 14 | Lab channels (airflow, belts, snoring, position, SpO2): how high typing accuracy can go when the model sees what the scorers saw (not a wearable model) |
 #
 # Stage 2 is run in three variants:
 #
@@ -50,7 +51,8 @@
 # **Inputs: PPG waveform and SpO2 only.** ECG, monitor heart rate and respiratory rate, airflow, snoring,
 # position and the effort belts are never model inputs (project goal, section 4.2). The belts and airflow
 # are only behind the expert labels. The one exception is experiment E4 (section 11), which adds the belts
-# to the typing model as an upper bound; it never feeds the pipeline.
+# to the typing model as an upper bound; it never feeds the pipeline. Section 14 goes one step further and types the
+# apneas from the lab channels alone (airflow, belts, snoring, position, SpO2); it is not a wearable model either.
 #
 # **Labels.** Stage 1 uses `anomaly` (any apnea or hypopnea: a yes/no target is exactly what detection
 # needs). Stage 2 uses `event`, which keeps the subtype; `anomaly` would lose it.
@@ -121,6 +123,7 @@ except NameError:
 SEED = 42
 FS, SURR_FS = 80, 4               # PPG rate; respiratory surrogates resampled to 4 Hz
 BELT_FS = 10                      # thoracic and abdominal effort belts (only for E4, section 11)
+FLOW_FS = 20                      # nasal airflow; snoring and position are at 10 Hz (only for section 14)
 MIN_RUN_S = 20                    # shortest gap-free PPG stretch used for beat detection
 PPG_RAILS = (0.0, 195.0)          # OSASUD pleth is stored as integers 0-195; values on a rail are clipped
 QC_PULSE_INTERVAL_S = (0.33, 2.0)
@@ -184,6 +187,9 @@ for pat in tqdm(sorted(dataset["patient"].unique(), key=int), desc="patients"):
         "pleth": flatten_wave(temp["signal_pleth"], FS),
         "thorax": flatten_wave(temp["PSG_Thorax"], BELT_FS),      # effort belts: only for E4 (section 11)
         "abdomen": flatten_wave(temp["PSG_Abdomen"], BELT_FS),
+        "flow": flatten_wave(temp["PSG_Flow"], FLOW_FS),          # lab channels: only for section 14
+        "snore": flatten_wave(temp["PSG_Snore"], BELT_FS),
+        "position": flatten_wave(temp["PSG_Position"], BELT_FS),
     }
 del dataset, temp
 gc.collect()
@@ -330,6 +336,8 @@ for pid in tqdm(list(series), desc="wearable signals"):
     night[pid]["pleth_e5"] = ppg_raw_at(series[pid]["pleth"])
     del series[pid]["pleth"]
 effort_raw = {pid: {k: series[pid].pop(k) for k in ("thorax", "abdomen")} for pid in series}   # E4 only
+lab_raw = {pid: {**{k: series[pid].pop(k) for k in ("flow", "snore", "position")}, **effort_raw[pid]}
+           for pid in series}                                                                   # section 14 only
 del series
 gc.collect()
 PIDS = sorted(night)
@@ -2760,7 +2768,336 @@ display(sim_rate)
 display(sim_hold)
 
 # %% [markdown]
-# ## 14. Notes and limitations
+# ## 14. Lab channels: typing accuracy above 80 % (not a wearable model)
+# With PPG and SpO2 the best models type about two thirds of the apneas correctly (E3: 67.0 %, sections 8.4-8.9),
+# barely above always answering obstructive (65.4 %). The scorers told the types apart from the nasal airflow and
+# the effort belts; with the belts added, E4 reaches 78.0 % (section 11). This section asks how far typing goes
+# when the model sees the same lab channels the scorers saw: **airflow, both belts, snoring, body position and
+# SpO2**, no PPG. Same 2,772 expert apneas, same 5 patient folds, every setting fixed in advance or chosen on
+# training patients only. It is an upper bound for this dataset, not a wearable model, and it types expert-marked
+# apneas (it does not detect them).
+#
+# * **Gradient boosting on lab features** (105 per apnea). Airflow, thorax, abdomen and thorax + abdomen are
+#   band-passed to 0.1-1 Hz and scaled by their median over the night. Per signal: breathing amplitude during the
+#   event, in each third and in its first and last 10 s, against the 30 s before and against the night; second half
+#   against first half; recovery; share of the event with almost no movement; weakest and strongest 5 s amplitude;
+#   *when* effort first comes back (a mixed apnea starts without effort and ends with it); breathing regularity
+#   (autocorrelation at 1.5-10 s lags). Also thorax-abdomen correlation (overall and per third), the sum against the
+#   parts, effort against airflow (per third), airflow flutter (2-8 Hz, partial obstruction), snoring against the
+#   baseline, body position, and SpO2 baseline, drop and nadir timing. HistGradientBoosting (300 trees, learning
+#   rate 0.05, 15 leaves, class weights balanced), probabilities averaged over 3 seeds. Shown with all features and
+#   with the belts only (+ duration), to compare with E4's belt features.
+# * **1-D CNN on the raw lab signals.** Window 30 s before to 90 s after the onset at 10 Hz, 8 channels: airflow,
+#   thorax, abdomen, their sum (scaled as above), airflow flutter, snoring (log), SpO2 minus its baseline, and an
+#   event mask. Five residual blocks (32-128 filters, kernel 7), mean and max pooling, cross-entropy with
+#   square-root class weights, random shifts of up to 3 s and amplitude scaling of 0.8-1.25 as augmentation. For
+#   each test fold, three networks (seeds 0-2) are trained, each stopping early on a different training fold held
+#   out as validation (accuracy + balanced accuracy); their probabilities are averaged. Needs a GPU (as section 8.7).
+# * **Ensemble:** the mean of the gradient-boosting (all features) and CNN probabilities.
+#
+# Differences against E3 and E4 are paired (same apneas) with 95 % intervals over 1,000 patient resamples.
+
+# %%
+LAB_FS, LAB_PRE, LAB_POST = 10, 30, 90          # CNN window: onset - 30 s ... onset + 90 s at 10 Hz
+LAB_SOS = {fs: butter(2, (0.1, 1.0), btype="bandpass", fs=fs, output="sos") for fs in (BELT_FS, FLOW_FS)}
+LAB_SOS_FLUTTER = butter(3, (2.0, 8.0), btype="bandpass", fs=FLOW_FS, output="sos")
+LAB_RATE = {"flow": FLOW_FS, "flutter": FLOW_FS, "thorax": BELT_FS, "abdomen": BELT_FS, "sum": BELT_FS,
+            "snore": BELT_FS}
+
+
+def lab_clean(x):
+    x = np.asarray(x, float)
+    return np.where(np.isfinite(x), x, np.nanmedian(x) if np.isfinite(x).any() else 0.0)
+
+
+def lab_signals(pid) -> dict:
+    """Breathing-band airflow and belts scaled by their night median, flutter and snoring envelopes, position, SpO2."""
+    R = lab_raw[pid]
+    out = {"n": night[pid]["n"], "spo2": night[pid]["spo2"], "position": np.asarray(R["position"], float)}
+    for k, fs in (("flow", FLOW_FS), ("thorax", BELT_FS), ("abdomen", BELT_FS)):
+        x = lab_clean(R[k])
+        y = sosfiltfilt(LAB_SOS[fs], x - x.mean())
+        out[k] = y / (np.median(np.abs(y)) + 1e-9)
+    out["sum"] = out["thorax"] + out["abdomen"]
+    fl = lab_clean(R["flow"])
+    out["flutter"] = (np.abs(sosfiltfilt(LAB_SOS_FLUTTER, fl - fl.mean()))
+                      / (np.median(np.abs(fl - np.median(fl))) + 1e-9))
+    sn = lab_clean(R["snore"])
+    out["snore"] = np.abs(sn - np.median(sn)) / (np.median(np.abs(sn - np.median(sn))) + 1e-9)
+    out["night_std"] = {}
+    for k in ("flow", "thorax", "abdomen", "sum"):
+        m = 30 * LAB_RATE[k]
+        out["night_std"][k] = float(np.median(out[k][:len(out[k]) // m * m].reshape(-1, m).std(1)))
+    return out
+
+
+def lab_seg(y, fs, a, b):
+    a, b = max(int(round(a * fs)), 0), min(int(round(b * fs)), len(y))
+    return y[a:b] if b > a else np.array([])
+
+
+def lab_std(y, fs, a, b):
+    s = lab_seg(y, fs, a, b)
+    return float(np.std(s)) if len(s) >= 2 * fs else np.nan
+
+
+def lab_lr(a, b):
+    return float(np.log((a + 1e-6) / (b + 1e-6))) if np.isfinite(a) and np.isfinite(b) else np.nan
+
+
+def lab_corr(a, b):
+    return float(np.corrcoef(a, b)[0, 1]) if len(a) > 20 and a.std() > 0 and b.std() > 0 else np.nan
+
+
+def lab_regular(y, fs):
+    """Highest autocorrelation at breathing lags (1.5-10 s): high when breaths are regular."""
+    if len(y) < 12 * fs or y.std() == 0:
+        return np.nan
+    y = y - y.mean()
+    ac = np.correlate(y, y, "full")[len(y) - 1:] / (y.var() * len(y))
+    return float(ac[int(1.5 * fs):int(10 * fs)].max())
+
+
+def lab_features(L, on, off) -> dict:
+    w0, w1 = max(0, on - BASELINE_S), min(L["n"], off + RECOVERY_S)
+    o, e = on - w0, off - w0
+    d = e - o
+    f = {"duration_s": d}
+    for k in ("flow", "thorax", "abdomen", "sum", "flutter", "snore"):
+        fs = LAB_RATE[k]
+        y = L[k][w0 * fs:w1 * fs]
+        if k in ("flutter", "snore"):              # envelopes: mean level instead of breathing amplitude
+            mb, me = lab_seg(y, fs, 0, o), lab_seg(y, fs, o, e)
+            base = np.mean(mb) if len(mb) else np.nan
+            f[f"{k}_evt_vs_base"] = lab_lr(np.mean(me) if len(me) else np.nan, base)
+            f[f"{k}_evt_level"] = float(np.mean(me)) if len(me) else np.nan
+            for i in range(3):
+                s = lab_seg(y, fs, o + i * d / 3, o + (i + 1) * d / 3)
+                f[f"{k}_third{i + 1}_vs_base"] = lab_lr(np.mean(s) if len(s) else np.nan, base)
+            continue
+        base, nt = lab_std(y, fs, 0, o), L["night_std"][k]
+        f[f"{k}_evt_vs_base"] = lab_lr(lab_std(y, fs, o, e), base)
+        f[f"{k}_evt_vs_night"] = lab_lr(lab_std(y, fs, o, e), nt)
+        for i in range(3):
+            amp = lab_std(y, fs, o + i * d / 3, o + (i + 1) * d / 3)
+            f[f"{k}_third{i + 1}_vs_base"], f[f"{k}_third{i + 1}_vs_night"] = lab_lr(amp, base), lab_lr(amp, nt)
+        f[f"{k}_first10_vs_night"] = lab_lr(lab_std(y, fs, o, min(o + 10, e)), nt)
+        f[f"{k}_last10_vs_night"] = lab_lr(lab_std(y, fs, max(o, e - 10), e), nt)
+        f[f"{k}_late_vs_early"] = lab_lr(lab_std(y, fs, o + d / 2, e), lab_std(y, fs, o, o + d / 2))
+        f[f"{k}_rec_vs_evt"] = lab_lr(lab_std(y, fs, e, e + 15), lab_std(y, fs, o, e))
+        f[f"{k}_rec_vs_night"] = lab_lr(lab_std(y, fs, e, e + 15), nt)
+        env = pd.Series(y).rolling(5 * fs, center=True, min_periods=fs).std().to_numpy()[o * fs:e * fs]
+        f[f"{k}_flat_frac"] = float((env < 0.25 * nt).mean()) if len(env) else np.nan
+        f[f"{k}_env_min"] = lab_lr(float(np.nanmin(env)) if len(env) else np.nan, nt)
+        f[f"{k}_env_max"] = lab_lr(float(np.nanmax(env)) if len(env) else np.nan, nt)
+        if len(env) >= 4 * fs:                     # where in the event effort / flow comes back
+            act = env > 0.5 * nt
+            f[f"{k}_first_active_frac"] = float(np.argmax(act) / len(act)) if act.any() else 1.0
+            f[f"{k}_last_flat_frac"] = float(1 - np.argmax(act[::-1]) / len(act)) if act.any() else 1.0
+        f[f"{k}_regular_evt"] = lab_regular(lab_seg(y, fs, o, e), fs)
+        f[f"{k}_regular_base"] = lab_regular(lab_seg(y, fs, 0, o), fs)
+    t, a = L["thorax"][w0 * BELT_FS:w1 * BELT_FS], L["abdomen"][w0 * BELT_FS:w1 * BELT_FS]
+    f["corr_base"] = lab_corr(lab_seg(t, BELT_FS, 0, o), lab_seg(a, BELT_FS, 0, o))
+    f["corr_evt"] = lab_corr(lab_seg(t, BELT_FS, o, e), lab_seg(a, BELT_FS, o, e))
+    for i in range(3):
+        f[f"corr_third{i + 1}"] = lab_corr(lab_seg(t, BELT_FS, o + i * d / 3, o + (i + 1) * d / 3),
+                                           lab_seg(a, BELT_FS, o + i * d / 3, o + (i + 1) * d / 3))
+    f["sum_vs_parts_evt"] = lab_lr(lab_std(L["sum"][w0 * BELT_FS:w1 * BELT_FS], BELT_FS, o, e),
+                                   lab_std(t, BELT_FS, o, e) + lab_std(a, BELT_FS, o, e))
+    f["effort_vs_flow_evt"] = (f["sum_evt_vs_night"] - f["flow_evt_vs_night"]
+                               if np.isfinite(f["flow_evt_vs_night"]) else np.nan)
+    for i in range(3):
+        f[f"effort_vs_flow_third{i + 1}"] = f[f"sum_third{i + 1}_vs_night"] - f[f"flow_third{i + 1}_vs_night"]
+    pos = L["position"][on * BELT_FS:off * BELT_FS]
+    f["position"] = float(np.nanmedian(pos)) if np.isfinite(pos).any() else np.nan
+    sp = L["spo2"][w0:w1]
+    b = np.nanmedian(sp[:o]) if np.isfinite(sp[:o]).any() else np.nan
+    has = np.isfinite(sp[o:]).any()
+    f["spo2_base"], f["spo2_drop"] = b, (b - np.nanmin(sp[o:])) if has else np.nan
+    f["spo2_nadir_after_offset_s"] = float(np.nanargmin(sp[o:]) - d) if has else np.nan
+    return f
+
+
+def lab_window(L) -> np.ndarray:
+    """7 x n channels at 10 Hz for the CNN: airflow, thorax, abdomen, sum, flutter (log), snoring (log), SpO2."""
+    flow = L["flow"].reshape(-1, 2).mean(1)
+    flut = np.log1p(L["flutter"]).reshape(-1, 2).mean(1)
+    sp = pd.Series(L["spo2"]).interpolate(limit_direction="both").fillna(95).to_numpy()
+    return np.stack([flow, L["thorax"], L["abdomen"], L["sum"], flut, np.log1p(L["snore"]),
+                     np.repeat(sp, LAB_FS)]).astype(np.float32)
+
+
+n_win = (LAB_PRE + LAB_POST) * LAB_FS
+lab_rows, lab_win = [], np.zeros((len(apn), 8, n_win), np.float32)
+for pid, grp in tqdm(apn.groupby("patient_id"), desc="Section 14: lab features"):
+    L = lab_signals(pid)
+    W = lab_window(L)
+    for i, r in grp.iterrows():
+        lab_rows.append({"idx": i, **lab_features(L, int(r.onset_s), int(r.offset_s))})
+        a = (r.onset_s - LAB_PRE) * LAB_FS
+        lo, hi = max(a, 0), min(a + n_win, W.shape[1])
+        lab_win[i, :7, lo - a:hi - a] = W[:, lo:hi]
+        base = np.median(W[6, max(0, a):r.onset_s * LAB_FS])
+        lab_win[i, 6] = np.where(lab_win[i, 6] != 0, (lab_win[i, 6] - base) / 4, 0)
+        lab_win[i, 7, LAB_PRE * LAB_FS:min(n_win, (LAB_PRE + r.offset_s - r.onset_s) * LAB_FS)] = 1.0
+lab_win = np.clip(lab_win, -20, 20)
+Xl = pd.DataFrame(lab_rows).set_index("idx").sort_index()
+LAB_FEATURES = list(Xl.columns)
+LAB_BELT_FEATURES = [c for c in LAB_FEATURES if c.startswith(("thorax", "abdomen", "sum", "corr"))] + ["duration_s"]
+print(f"{len(LAB_FEATURES)} lab features ({len(LAB_BELT_FEATURES)} belts only), {len(apn)} expert apneas; "
+      f"CNN windows {lab_win.shape}")
+display(pd.concat([Xl, apn["type"]], axis=1).groupby("type")[
+    ["flow_evt_vs_night", "sum_evt_vs_night", "sum_third1_vs_night", "sum_third3_vs_night",
+     "sum_first_active_frac", "effort_vs_flow_evt", "corr_evt", "flutter_evt_vs_base"]].median().reindex(CLASSES).T.round(2))
+
+
+# %%
+def lab_gbm(cols) -> np.ndarray:
+    """Out-of-fold probabilities (OA, CA, MA) of gradient boosting, averaged over 3 seeds."""
+    P = np.zeros((len(apn), 3))
+    for k in range(5):
+        tr, te = (apn.fold != k).to_numpy(), (apn.fold == k).to_numpy()
+        for seed in range(3):
+            m = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
+                                               class_weight="balanced", random_state=seed).fit(Xl.loc[tr, cols], ya[tr])
+            P[te] += m.predict_proba(Xl.loc[te, cols])[:, [list(m.classes_).index(c) for c in CLASSES]] / 3
+    return P
+
+
+class LabBlock(nn.Module):
+    def __init__(self, cin, cout, k=7):
+        super().__init__()
+        self.net = nn.Sequential(nn.Conv1d(cin, cout, k, padding=k // 2), nn.BatchNorm1d(cout), nn.ReLU(),
+                                 nn.Conv1d(cout, cout, k, padding=k // 2), nn.BatchNorm1d(cout))
+        self.skip = nn.Conv1d(cin, cout, 1)
+        self.post = nn.Sequential(nn.ReLU(), nn.MaxPool1d(2), nn.Dropout(0.1))
+
+    def forward(self, x):
+        return self.post(self.net(x) + self.skip(x))
+
+
+class LabCNN(nn.Module):
+    def __init__(self, cin=8):
+        super().__init__()
+        self.f = nn.Sequential(LabBlock(cin, 32), LabBlock(32, 48), LabBlock(48, 64), LabBlock(64, 96),
+                               LabBlock(96, 128))
+        self.head = nn.Sequential(nn.Dropout(0.3), nn.Linear(256, 3))
+
+    def forward(self, x):
+        h = self.f(x)
+        return self.head(torch.cat([h.mean(-1), h.amax(-1)], 1))
+
+
+def lab_cnn_fit(Xtr, ytr, Xva, yva, seed, weight):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    m = LabCNN().to(DEVICE)
+    opt = torch.optim.AdamW(m.parameters(), 1e-3, weight_decay=1e-3)
+    lossf = nn.CrossEntropyLoss(weight=torch.tensor(weight, dtype=torch.float32, device=DEVICE))
+    Xt, yt, Xv = (torch.tensor(v, device=DEVICE) for v in (Xtr, ytr, Xva))
+    best, state, wait = -1.0, None, 0
+    for _ in range(60):
+        m.train()
+        perm = torch.randperm(len(Xt), device=DEVICE)
+        for b in range(0, len(perm), 64):
+            i = perm[b:b + 64]
+            xb = torch.roll(Xt[i], int(np.random.randint(-30, 31)), -1)          # shift up to 3 s
+            sc = torch.empty(len(i), 8, 1, device=DEVICE).uniform_(0.8, 1.25)
+            sc[:, 7] = 1.0                                                        # never scale the event mask
+            opt.zero_grad()
+            lossf(m(xb * sc), yt[i]).backward()
+            opt.step()
+        m.eval()
+        with torch.no_grad():
+            pv = m(Xv).argmax(1).cpu().numpy()
+        score = (pv == yva).mean() + np.mean([(pv[yva == c] == c).mean() for c in range(3) if (yva == c).any()])
+        if score > best:
+            best, wait, state = score, 0, {k: v.detach().clone() for k, v in m.state_dict().items()}
+        else:
+            wait += 1
+            if wait >= 10:
+                break
+    m.load_state_dict(state)
+    m.eval()
+    return m
+
+
+def lab_cnn() -> np.ndarray:
+    yi = pd.Series(ya).map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
+    P = np.zeros((len(apn), 3))
+    for k in range(5):
+        te = (apn.fold == k).to_numpy()
+        inner = [q for q in range(5) if q != k]
+        for j, seed in enumerate((0, 1, 2)):
+            va = (apn.fold == inner[j]).to_numpy()
+            tr = ~te & ~va
+            w = np.sqrt(tr.sum() / (3 * np.bincount(yi[tr], minlength=3)))
+            m = lab_cnn_fit(lab_win[tr], yi[tr], lab_win[va], yi[va], seed, w)
+            with torch.no_grad():
+                P[te] += torch.softmax(m(torch.tensor(lab_win[te], device=DEVICE)), 1).cpu().numpy() / 3
+            del m
+            torch.cuda.empty_cache()
+        print(f"  CNN fold {k}: accuracy {(np.array(CLASSES)[P[te].argmax(1)] == ya[te]).mean():.3f}", flush=True)
+    return P
+
+
+lab_proba = {"GBM, all lab features": lab_gbm(LAB_FEATURES), "GBM, belts only": lab_gbm(LAB_BELT_FEATURES)}
+if DEEP_RUN:
+    lab_proba["CNN, raw lab signals"] = lab_cnn()
+    lab_proba["Ensemble: GBM all + CNN"] = (lab_proba["GBM, all lab features"] + lab_proba["CNN, raw lab signals"]) / 2
+else:
+    print("No GPU: the CNN and the ensemble are skipped (as in section 8.7)")
+lab_pred = {"E3 PPG + SpO2": e4_pred["E3 PPG + SpO2"][0], "E4 PPG + SpO2 + belts": e4_pred["E4 PPG + SpO2 + belts"][0],
+            **{k: np.array(CLASSES)[v.argmax(1)] for k, v in lab_proba.items()}}
+
+
+def lab_scores(yy, pr) -> np.ndarray:
+    return np.array([(pr == yy).mean(), balanced_accuracy_score(yy, pr), f1_score(yy, pr, labels=CLASSES, average="macro"),
+                     (pr[yy == "CA"] == "CA").mean(), (pr[yy == "MA"] == "MA").mean()])
+
+
+LAB_MEASURES = ("accuracy", "balanced accuracy", "macro-F1", "recall CA", "recall MA")
+rng = np.random.default_rng(SEED)
+lab_boot = []
+for _ in range(1000):
+    idx = np.concatenate([pat_rows[p] for p in rng.choice(list(pat_rows), len(pat_rows))])
+    if len(np.unique(ya[idx])) < 3:
+        continue
+    lab_boot.append({k: lab_scores(ya[idx], v[idx]) for k, v in lab_pred.items()})
+
+rows = []
+for k, pr in lab_pred.items():
+    _, rec, _, _ = precision_recall_fscore_support(ya, pr, labels=CLASSES, zero_division=0)
+    v = np.array([b[k] for b in lab_boot])
+    per_pat = pd.Series(pr == ya).groupby(apn.patient_id.to_numpy()).mean()
+    rows.append({"model": k, "accuracy": (pr == ya).mean(),
+                 "accuracy 95% CI": f"{np.percentile(v[:, 0], 2.5):.3f}-{np.percentile(v[:, 0], 97.5):.3f}",
+                 "balanced accuracy": balanced_accuracy_score(ya, pr),
+                 "balanced accuracy 95% CI": f"{np.percentile(v[:, 1], 2.5):.3f}-{np.percentile(v[:, 1], 97.5):.3f}",
+                 "macro-F1": f1_score(ya, pr, labels=CLASSES, average="macro"),
+                 "macro-F1 95% CI": f"{np.percentile(v[:, 2], 2.5):.3f}-{np.percentile(v[:, 2], 97.5):.3f}",
+                 "recall OA": rec[0], "recall CA": rec[1], "recall MA": rec[2],
+                 "patients with accuracy >= 80%": f"{(per_pat >= 0.8).sum()}/{len(per_pat)}"})
+lab_table = pd.DataFrame(rows).set_index("model").round(3)
+lab_table.to_csv(OUT / "lab_channels_expert_events.csv")
+print(f"Always answering obstructive: accuracy {(ya == 'OA').mean():.1%}")
+display(lab_table)
+
+lab_conf = pd.concat({k: pd.crosstab(pd.Series(ya, name="expert"), pd.Series(v, name="predicted"))
+                      .reindex(index=CLASSES, columns=CLASSES, fill_value=0) for k, v in lab_pred.items()})
+lab_conf.to_csv(OUT / "lab_channels_confusion.csv")
+display(lab_conf)
+
+lab_pairs = {f"{k} - {ref.split(' ')[0]}": (k, ref) for k in lab_proba for ref in ("E3 PPG + SpO2", "E4 PPG + SpO2 + belts")}
+lab_diff = pd.DataFrame({name: {m: f"{np.mean(d[:, i]):+.3f} [{np.percentile(d[:, i], 2.5):+.3f}, "
+                                   f"{np.percentile(d[:, i], 97.5):+.3f}]" for i, m in enumerate(LAB_MEASURES)}
+                         for name, (a, b) in lab_pairs.items()
+                         for d in [np.array([s[a] - s[b] for s in lab_boot])]}).T
+lab_diff.to_csv(OUT / "lab_channels_bootstrap.csv")
+display(lab_diff)
+
+# %% [markdown]
+# ## 15. Notes and limitations
 # * Labels are expert-scored on a level-3 PSG without EEG: wake is not removed and arousal-only hypopneas
 #   are missing. Estimated indices use hours with signal, not hours of sleep. These are research estimates,
 #   not a diagnosis.
@@ -2886,6 +3223,18 @@ display(sim_hold)
 #   So the PPG does carry the breathing rhythm, but whether it stops is detected only weakly, in line with
 #   samsung.pdf's warning that this cue "isn't sufficiently reliable by itself". These are healthy awake adults
 #   with a neck sensor, not sleeping patients with a finger sensor.
+# * **Lab channels (section 14, not a wearable model).** With airflow, both belts, snoring, position and SpO2 (no PPG),
+#   typing goes well above 80 %. The 1-D CNN on the raw signals reaches accuracy 87.7 % (95 % interval 84.8-91.5 %),
+#   balanced accuracy 0.829 and macro-F1 0.822, with recall 0.92 obstructive, 0.84 central and 0.72 mixed; 26 of 30
+#   patients are typed at least 80 % correctly. Against E3 (PPG + SpO2, 67.0 %) that is +0.209 accuracy (interval
+#   +0.138 to +0.281); against E4 (78.0 %) +0.097 (+0.049 to +0.141), and mixed recall rises by +0.349 (+0.204 to
+#   +0.461). Gradient boosting on 105 lab features reaches 83.4 % (belts only 83.2 %, so the new belt features alone
+#   beat E4 by +0.052, interval +0.028 to +0.074: comparing each third of the event with the night and timing when
+#   effort returns is what finds mixed apneas). The ensemble of the two (85.7 %) does not beat the CNN alone. These
+#   channels are the ones the scorers used to label the events, so this is an upper bound for OSASUD, and like the
+#   other typing results it starts from expert-marked apneas. It shows that the types are learnable from 30 patients
+#   once breathing effort and airflow are measured directly; the wearable gap (67 % against 88 %) is a signal problem,
+#   not a model problem.
 # * The periodicity features describe the 10 minutes around an event, so they partly describe the night
 #   rather than the single event. Most central apneas come from a few patients with periodic breathing;
 #   with 24 patients having any central apnea, this needs an external test set to confirm.

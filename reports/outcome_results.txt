@@ -2,7 +2,7 @@
 SLEEP APNEA EVENT CLASSIFICATION FROM WEARABLE SIGNALS (PPG + SpO2) - OUTCOME RESULTS
 ============================================================================================
 Dataset : OSASUD (30 patients, 961,357 seconds of overnight recording)
-Signals : finger PPG (80 Hz) and SpO2 (1 Hz) only
+Signals : finger PPG (80 Hz) and SpO2 (1 Hz) only (E4 and section 18: lab channels, as upper bounds)
 Pipeline: colab/osasud_two_stage_pipeline.ipynb (two stages, as in samsung.pdf)
 Validation: 5-fold patient-wise cross-validation (StratifiedGroupKFold, seed 42); every number
             below is on held-out patients. Thresholds were chosen on training patients only.
@@ -348,7 +348,36 @@ Trained on OSASUD, tested on UCD (core SpO2 set)        685 0.364   0.366  0.283
     adapted to the neck PPG           base                     drop in 68% of holds vs 51% of normal, AUROC 0.70 (0.60-0.80)
     adapted to the neck PPG           strongest of the three   drop in 30% of holds vs 20% of normal, AUROC 0.56 (0.46-0.65)
 
-18. KEY FINDINGS
+18. LAB CHANNELS: TYPING ACCURACY ABOVE 80% (not a wearable model)
+--------------------------------------------------------------------------------------------
+Airflow, both belts, snoring, position and SpO2 (no PPG), same 2,772 expert apneas and 5 patient folds.
+These are the channels the scorers used, so this is an upper bound for OSASUD. Always obstructive: 65.4%.
+
+Model                           Acc    Acc 95% CI  BalAcc     F1   R OA   R CA   R MA  Pat>=80%
+E3 PPG + SpO2                 0.670   0.573-0.767   0.498  0.514  0.852  0.338  0.304     13/30
+E4 PPG + SpO2 + belts         0.780   0.716-0.856   0.662  0.663  0.887  0.731  0.368     17/30
+GBM, all lab features         0.834   0.787-0.888   0.749  0.750  0.919  0.725  0.602     21/30
+GBM, belts only               0.832   0.779-0.892   0.738  0.740  0.924  0.734  0.556     21/30
+CNN, raw lab signals          0.877   0.848-0.915   0.829  0.822  0.923  0.839  0.723     26/30
+Ensemble: GBM all + CNN       0.857   0.821-0.904   0.782  0.784  0.930  0.778  0.640     24/30
+Differences (mean [95% CI], 1,000 patient resamples):
+  GBM, all lab features - E3: accuracy +0.165 [+0.111, +0.223], balanced accuracy +0.252 [+0.172, +0.349], macro-F1 +0.244 [+0.163, +0.351], recall CA +0.386 [+0.207, +0.556], recall MA +0.303 [+0.179, +0.470]
+  GBM, all lab features - E4: accuracy +0.054 [+0.026, +0.078], balanced accuracy +0.087 [+0.061, +0.106], macro-F1 +0.088 [+0.064, +0.105], recall CA -0.004 [-0.066, +0.064], recall MA +0.232 [+0.174, +0.278]
+  GBM, belts only - E3: accuracy +0.164 [+0.109, +0.223], balanced accuracy +0.242 [+0.144, +0.358], macro-F1 +0.235 [+0.141, +0.359], recall CA +0.392 [+0.177, +0.588], recall MA +0.260 [+0.113, +0.462]
+  GBM, belts only - E4: accuracy +0.052 [+0.028, +0.074], balanced accuracy +0.076 [+0.045, +0.109], macro-F1 +0.079 [+0.054, +0.109], recall CA +0.002 [-0.051, +0.043], recall MA +0.189 [+0.125, +0.283]
+  CNN, raw lab signals - E3: accuracy +0.209 [+0.138, +0.281], balanced accuracy +0.333 [+0.243, +0.439], macro-F1 +0.317 [+0.238, +0.421], recall CA +0.507 [+0.333, +0.671], recall MA +0.420 [+0.197, +0.617]
+  CNN, raw lab signals - E4: accuracy +0.097 [+0.049, +0.141], balanced accuracy +0.168 [+0.140, +0.189], macro-F1 +0.161 [+0.127, +0.191], recall CA +0.117 [+0.022, +0.262], recall MA +0.349 [+0.204, +0.461]
+  Ensemble: GBM all + CNN - E3: accuracy +0.189 [+0.126, +0.255], balanced accuracy +0.285 [+0.202, +0.385], macro-F1 +0.278 [+0.194, +0.386], recall CA +0.439 [+0.255, +0.621], recall MA +0.337 [+0.200, +0.498]
+  Ensemble: GBM all + CNN - E4: accuracy +0.077 [+0.041, +0.108], balanced accuracy +0.120 [+0.090, +0.139], macro-F1 +0.122 [+0.094, +0.143], recall CA +0.049 [-0.021, +0.124], recall MA +0.266 [+0.203, +0.318]
+Confusion (rows expert OA/CA/MA, columns predicted OA/CA/MA):
+  E3 PPG + SpO2: OA 1546/180/88; CA 308/187/58; MA 232/50/123
+  E4 PPG + SpO2 + belts: OA 1609/130/75; CA 92/404/57; MA 146/110/149
+  GBM, all lab features: OA 1667/66/81; CA 79/401/73; MA 76/85/244
+  GBM, belts only: OA 1676/61/77; CA 76/406/71; MA 74/106/225
+  CNN, raw lab signals: OA 1675/72/67; CA 44/464/45; MA 56/56/293
+  Ensemble: GBM all + CNN: OA 1687/57/70; CA 64/430/59; MA 73/73/259
+
+19. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -408,5 +437,10 @@ Trained on OSASUD, tested on UCD (core SpO2 set)        685 0.364   0.366  0.283
   (0.366 [0.345, 0.397]; 274 of 341 central apneas called obstructive). Simulated apnoea (neck PPG, healthy
   adults): the PPG-baseline breathing signal gives the breathing rate well (median error 0.23/min) but detects
   breath holds only weakly (AUROC 0.71 [0.62, 0.80]), as samsung.pdf warns.
-- No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
+- Lab channels (airflow, belts, snoring, position, SpO2; not wearable): the 1-D CNN on the raw signals types
+  87.7% of the apneas correctly [84.8%, 91.5%] (balanced accuracy 0.829, macro-F1 0.822; recall OA 0.92, CA 0.84,
+  MA 0.72; 26 of 30 patients >= 80%). That is +0.209 [+0.138, +0.281] over E3 and +0.097 [+0.049, +0.141] over E4.
+  Gradient boosting on 105 lab features: 83.4% (belts only 83.2%). The types are learnable once effort and
+  airflow are measured directly; the wearable gap is a signal problem, not a model problem.
+- No wearable model (PPG + SpO2) is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
