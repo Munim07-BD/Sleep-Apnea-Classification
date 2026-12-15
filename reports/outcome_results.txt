@@ -287,7 +287,34 @@ Confusion matrices (rows expert, columns predicted OA/CA/MA):
   E4 PPG + SpO2 + belts: OA 1609/130/75; CA 92/404/57; MA 146/110/149
   belts only: OA 1597/117/100; CA 98/356/99; MA 140/83/182
 
-16. KEY FINDINGS
+16. REMAINING ITEMS OF THE OSASUD CLASSIFICATION PLAN
+--------------------------------------------------------------------------------------------
+M2 on the same 2,772 apneas and folds: pulse-rate variability and pulse shape added (plan section 4), and
+patient balancing (plan section 7: every patient counts the same within a type, or the square root of that).
+
+Experiment                                     Acc  BalAcc     F1   R OA   R CA   R MA   P MA  Cover  F1 typ
+E3 (M2, as in section 8.5)                   0.670   0.498  0.514  0.852  0.338  0.304  0.457  0.783   0.544
+E3 + pulse-rate variability and pulse shape  0.675   0.496  0.512  0.863  0.354  0.272  0.425  0.799   0.536
+E3, patient-balanced (full)                  0.677   0.489  0.505  0.875  0.329  0.262  0.414  0.895   0.512
+E3, patient-balanced (square root)           0.672   0.491  0.507  0.862  0.338  0.274  0.419  0.814   0.527
+Differences (mean [95% CI], 1,000 patient resamples):
+  E3 + pulse-rate variability and pulse shape - E3: balanced accuracy -0.002 [-0.018, +0.009], macro-F1 -0.002 [-0.013, +0.008], recall CA +0.016 [-0.006, +0.035], recall MA -0.033 [-0.072, -0.008], false MA +2.968 [-14.000, +23.025]
+  E3, patient-balanced (full) - E3: balanced accuracy -0.010 [-0.027, +0.009], macro-F1 -0.010 [-0.026, +0.010], recall CA -0.014 [-0.082, +0.021], recall MA -0.039 [-0.065, +0.000], false MA +3.488 [-11.000, +21.000]
+  E3, patient-balanced (square root) - E3: balanced accuracy -0.007 [-0.026, +0.007], macro-F1 -0.007 [-0.024, +0.009], recall CA -0.001 [-0.029, +0.022], recall MA -0.030 [-0.071, +0.004], false MA +7.191 [-21.000, +40.000]
+Coverage per type with the indeterminate option (plan section 8):
+  E3 (M2, as in section 8.5): OA 83.1%, CA 69.4%, MA 69.1%
+  E3 + pulse-rate variability and pulse shape: OA 84.5%, CA 73.6%, MA 68.4%
+  E3, patient-balanced (full): OA 91.7%, CA 84.8%, MA 85.7%
+  E3, patient-balanced (square root): OA 86.3%, CA 73.6%, MA 70.1%
+Variation across patients, M2 (patients with >= 5 events of the type):
+  OA: 25 patients, median recall 0.88 (range 0.59-1.00), recall 0 in 0
+  CA: 12 patients, median recall 0.24 (range 0.00-0.63), recall 0 in 1
+  MA: 9 patients, median recall 0.13 (range 0.00-0.69), recall 0 in 2
+Mixed-apnea recall, M6 - M5 per patient (patients with >= 5 mixed apneas):
+  section 8.7 settings: 9 patients, M6 better in 1, worse in 5, equal in 3, median -0.10 (range -0.24 to +0.02)
+  Optuna settings: 9 patients, M6 better in 2, worse in 3, equal in 4, median +0.00 (range -0.24 to +0.16)
+
+17. KEY FINDINGS
 --------------------------------------------------------------------------------------------
 - Stage 1 finds about two thirds of expert events; estimated AHI tracks the expert AHI (r = 0.84).
 - Central-apnea typing improved after training Stage 2 on Stage 1's detections and adding flatness,
@@ -335,5 +362,11 @@ Confusion matrices (rows expert, columns predicted OA/CA/MA):
   [+0.082, +0.270]), accuracy 78.0% vs 67.0%. The gain is mostly central apneas (recall 0.73 vs 0.34;
   +0.390 [+0.197, +0.562]); mixed recall barely moves (0.37 vs 0.30; +0.071 [-0.048, +0.259]). Most central
   error comes from PPG/SpO2 seeing effort only indirectly; mixed apneas stay hard even with the belts.
+- Remaining plan items: pulse-rate variability and pulse shape add nothing (balanced accuracy -0.002
+  [-0.018, +0.009]; mixed recall -0.033 [-0.072, -0.008]). Patient balancing does not help either (-0.010
+  and -0.007, intervals include zero). E3 types 83% of obstructive but only 69% of central and mixed apneas,
+  so central and mixed events are withheld more often. Across patients, median recall is 0.88 obstructive,
+  0.24 central and 0.13 mixed. M6 vs M5 on mixed recall per patient: better in 1-2 of 9 patients, worse in
+  3-5, so the phase-aware model gives no consistent gain for mixed apneas.
 - No model is near the plan's 80% targets: central and mixed recall stay at about 0.3-0.4.
 ============================================================================================
